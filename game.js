@@ -1,0 +1,261 @@
+const KEY='corebreak-save-1',modal=$('modal');
+let storageError=false;
+try{
+ const raw=JSON.parse(localStorage.getItem(KEY));if(raw?.version===1&&raw.cube?.cells)s=raw;
+}catch{storageError=true}
+let deskKey;
+let active=!!s.run,pointer=null,tool=-1,tab=0,page='',section=0,summary,noticeTimer,audioCtx,samples,next=0,droneTimer=0,saveTimer;
+function save(){
+ clearTimeout(saveTimer);saveTimer=null;
+ try{localStorage.setItem(KEY,JSON.stringify(s))}catch{if(!storageError)toast('Storage unavailable • this session only');storageError=true}
+}
+function soon(){if(!saveTimer)saveTimer=setTimeout(save,300)}
+function prepareSound(){
+ if(!s.sound||!window.AudioContext)return;
+ if(!audioCtx){
+  audioCtx=new AudioContext();
+  fetch('effects.wav').then(r=>r.arrayBuffer()).then(data=>audioCtx.decodeAudioData(data)).then(buffer=>samples=buffer).catch(()=>{});
+ }
+ if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+}
+function play(chime=false,rate=1){
+ if(!s.sound||!samples)return;
+ const src=audioCtx.createBufferSource(),vol=audioCtx.createGain();src.buffer=samples;src.playbackRate.value=rate;
+ vol.gain.value=chime?.38:.24;src.connect(vol).connect(audioCtx.destination);src.start(0,chime?.42:0,chime?.51:.416);
+}
+function fmt(n){
+ if(n<10000)return Math.ceil(n).toLocaleString('en-US');
+ const rank=Math.min(4,Math.floor(Math.log10(n)/3)),small=n/1000**rank;
+ return +small.toFixed(small>=100?0:small>=10?1:2)+['','k','M','B','T'][rank];
+}
+const pad=n=>String(n).padStart(2,'0');
+const button=(id,label,style='',disabled=false)=>'<button data-act="'+id+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+const cash=(n,k='coin')=>icon(k)+fmt(n);
+const meter=(v,max)=>'<div class="track"><i style="width:'+clamp(v/max*100,0,100)+'%"></i></div>';
+const stats=arr=>'<div class="stats">'+arr.map(([key,val])=>'<div><b>'+val+'</b><small>'+key+'</small></div>').join('')+'</div>';
+const row=(k,name,desc,end,tag='')=>'<div class="item"><div class="sprite">'+icon(k)+'</div><div class="info"><strong>'+name+'</strong>'+tag+'<p>'+desc+'</p></div>'+end+'</div>';
+const rank=n=>'<small class="rank">Lv.'+n+'</small>';
+const tag=t=>'<div class="label">'+t+'</div>';
+const money=()=>'<span>'+cash(s.coins)+'</span><span>'+cash(s.shards,'gem')+'</span>';
+const stars=n=>'<span class="stars">'+'★'.repeat(n)+'☆'.repeat(3-n)+'</span>';
+const toolList=[['bomb','Bomb',0,'Blasts a 3×3×3 area. Rank 7 adds six outer blocks.'],['laser','Laser',4,'Bores a line through the cube. Aim near a face center.'],['arc','Arc',9,'Chains to random exposed blocks.']];
+function toast(text){(modal.open?modal:document.body).append($('toast'));$('toast').textContent=text;$('toast').className='show';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('toast').className='',2200)}
+function replace(id,html){const el=$(id);if(el._html!==html){el.innerHTML=html;el._html=html}}
+function workshop(){
+ const [job,q]=jobInfo();
+ return '<div class="tabs">'+groups.map((n,i)=>button('tab-'+i,n,i===tab?'selected':'')).join('')+'</div><div class="list">'+research.slice(tab*6,tab*6+6).map(([name,,,max,l,desc,k],j)=>{
+  const i=tab*6+j,locked=!openAt(l),full=U(i)>=max;
+  return row(k,name,locked?'Clear cube '+l:desc,button('buy-'+i,locked?icon('lock'):full?'MAX':cash(price(i)),'cost',locked||full||s.coins<price(i)),locked?'':rank(U(i)));
+ }).join('')+'</div><button class="contract" data-act="journal">'+icon('book')+'<div>'+tag('Contract '+pad(s.jobs+1))+'<strong>'+job+'</strong>'+meter(s.job,q)+'</div><b>'+s.job+' / '+q+'</b></button>';
+}
+function refreshDesk(){
+ if($('desk').clientWidth===0)return;
+ const key=[s.coins,s.cleared,s.jobs,s.job,tab,...s.up].join();
+ if(key===deskKey)return;deskKey=key;
+ const scroll=$('desk').querySelector('.list')?.scrollTop||0;
+ replace('desk','<h2>'+icon('hammer')+'Workshop</h2>'+workshop());
+ $('desk').querySelector('.list').scrollTop=scroll;
+}
+function hud(){
+ const b=s.cube,l=b.l,r=s.run,cap=capacity(),e=r?.energy??cap,charges=r?.tools||toolMax();
+ if(tool>=0&&(!charges[tool]||e<toolCost[tool]))tool=-1;
+ active=!!r;
+ replace('wallet',money());
+ replace('sound',icon(s.sound?'sound':'mute'));
+ replace('mission',tag((s.park?'Replay':boss(l)?'Titan cube':'Cube')+' '+pad(l)+' &nbsp;•&nbsp; '+world(l)[0])+'<h1>'+title(l)+'</h1>'+
+ (b.core?'<div class="objective">Break the core <b>'+fmt(hp((b.cells.length-1)/2)-(b.damage[(b.cells.length-1)/2]||0))+' HP</b></div>'+meter(hp((b.cells.length-1)/2)-(b.damage[(b.cells.length-1)/2]||0),hp((b.cells.length-1)/2)):
+ '<div class="objective">Uncover the core <b>'+b.mined+' / '+b.goal+'</b></div>'+meter(b.mined,b.goal)));
+ replace('hint',tool>=0?toolList[tool][1]+' • '+toolCost[tool]+' energy • Tap a block to fire':b.core?(boss(l)?'Aim for the moving star • 3× damage':'Hold the crystal to shatter it'):r&&r.combo>=10?'Combo ×'+r.combo+' &nbsp; • &nbsp; +'+Math.round(Math.min(5,Math.floor(r.combo/10))*(8+U(9)*5))+'% power'+(r.boost>0?' • Overdrive':''):b.relic>=0?relics[b.relic][0]+' active • Swipe to rotate':l>=3&&!b.pending?'Find the gold chest • Swipe to rotate':'Hold to mine &nbsp; • &nbsp; Swipe to rotate');
+ replace('energy',icon('bolt')+'<strong>Energy</strong>'+meter(e,cap)+'<b>'+e+' / '+cap+'</b>');
+ $('energy').className=e<cap*.25?'low':'';
+ replace('tools',toolList.map(([k,name,l],i)=>button('tool-'+i,icon(k)+'<span>'+name+'</span>'+(openAt(l)?'<small>'+charges[i]+'</small>':icon('lock')),tool===i?'armed':openAt(l)?'':'locked',openAt(l)&&(!charges[i]||e<toolCost[i]))).join('')+button('end',icon('chest')+'<span>End run</span>','end',!r));
+ refreshDesk();
+ $('nav').querySelector('.work').classList.toggle('ready',research.some((a,i)=>openAt(a[4])&&U(i)<a[3]&&price(i)<=s.coins));
+}
+function chipPage(){
+ return '<p>'+s.slots.length+' / '+socketCount()+' sockets in use. '+(s.run?'End this run to change chips.':'New sockets at cubes 10, 24 and 45. Chips survive ascension.')+'</p>'+chips.map(([name,k,l,desc],i)=>{
+  let n=s.chip[i],locked=s.high<l;
+  return row(k,name,locked?'Clear cube '+l:desc(n||1),locked?icon('lock'):'<div class="stack">'+button('learn-'+i,n===5?'MAX':cash(costChip(i),'gem'),'cost',n===5||s.shards<costChip(i)||!!s.run)+(n?button('equip-'+i,C(i)?'Remove':'Equip',C(i)?'equipped':'',!!s.run):'')+'</div>',locked?'':rank(n));
+ }).join('');
+}
+function atlasPage(){
+ return stats([['This cycle',s.cleared],['Best',s.high],['Stars',s.stars.reduce((a,b)=>a+b,0)+'/180']])+
+ (s.park?button('return','Return to '+title(s.park.l),'major',!!s.run):'')+
+ '<p>Earn a star for clearing, one for finishing within 4 runs, and one for mining ore equal to 30% of the goal. '+(s.run?'End the run to replay.':'Select a cleared cube to replay it. Your current dig stays saved.')+'</p>'+
+ regions.map(([name],i)=>'<h3>'+name+'</h3><div class="maps">'+Array.from({length:6},(_,j)=>{
+  const l=i*6+j+1;
+  return button('level-'+l,pad(l)+stars(s.stars[l-1]),(l===s.cube.l?'here ':'')+(l>s.cleared?'future':''),!!s.run||l>s.cleared||!!s.park);
+ }).join('')+'</div>').join('')+'<p>Beyond cube 60, the atlas loops through tougher worlds.</p>';
+}
+function journalPage(){
+ const [job,q]=jobInfo();
+ return stats([['Blocks',fmt(s.total)],['Best chain',fmt(s.best)],['Runs',fmt(s.runs)]])+
+ '<h3>Contract '+(s.jobs+1)+' • '+job+' &nbsp; '+s.job+'/'+q+'</h3>'+meter(s.job,q)+'<p>Automatically pays '+fmt(Math.round(40*scaleOre(s.cube.l)*(1+.15*U(21))))+' coins and 2 shards. '+s.jobs+' completed.</p>'+
+ '<div class="tabs">'+button('section-0','Field guide',section?'':'selected')+button('section-1','Badges '+s.badges.length+'/12',section?'selected':'')+'</div>'+
+ (section?badges.map(([name,desc,k],i)=>row(k,name,desc,s.badges.includes(i)?icon('star'):cash(5,'gem'))).join(''):
+ Object.entries(O).map(([k,[name,,,color,desc]])=>row(k,name,desc,s.seen.includes(k)?'<small>Found</small>':'')).join(''));
+}
+function risePage(){
+ return stats([['Ascensions',s.asc],['Seeds',s.seeds],['Next yield','+'+prestige()]])+
+ '<p>Earn a seed every 12 cubes and a bonus seed every 30. Each ascension adds 25% base power, increases block strength by 17% and reshuffles the worlds.</p><p>You keep chips, shards, stars, records and permanent upgrades. Restart at cube 1 with no coins or workshop ranks.</p>'+
+ button('confirm',s.run?'End run to ascend':s.park?'Return to frontier first':prestige()?'Ascend for '+prestige()+' seeds':'Clear cube 12 to ascend','major',!!s.run||!!s.park||!prestige())+
+ '<h3>Permanent upgrades</h3>'+legacies.map(([name,k,desc],i)=>row(k,name,desc,button('seed-'+i,s.legacy[i]===10?'MAX':'1 seed','cost',!!s.run||!s.seeds||s.legacy[i]===10),rank(s.legacy[i]))).join('');
+}
+function report(){
+ const a=summary;
+ const unlocks=a.won&&!a.replay?[...research.filter(v=>v[4]===a.l).map(v=>v[0]),...toolList.filter(v=>v[2]===a.l).map(v=>v[1]),...chips.filter(v=>v[2]===a.l&&a.l===s.high).map(v=>v[0]+' chip'),...([10,24,45].includes(a.l)?['Chip socket']:[]),...(a.l===12?['Ascension']:[])]:[];
+ return '<div class="report">'+icon(a.won?'core':'battery')+tag(title(a.l)+' • Run '+s.runs)+(a.won?stars(a.stars):'<p>Your dig is saved. Battery and tools refilled.</p>')+'</div>'+
+ stats([['Blocks',a.blocks],['Coins',cash(a.coins)],['Shards',cash(a.shards,'gem')]])+
+ (a.jobs?'<p>Contracts paid ×'+a.jobs+'</p>':'')+(a.badgesWon.length?'<p>Badges • '+a.badgesWon.join(', ')+'</p>':'')+
+ (unlocks.length?'<p>Unlocked • '+unlocks.join(', ')+'</p>':'')+
+ (a.won&&a.l===60?'<p>You shattered all 60 cores. Beyond awaits, or ascend and forge a stronger rig.</p>':'')+
+ button('close',a.won?'Mine '+title(s.cube.l):'Mine again','major')+button('work','Upgrade gear','major secondary');
+}
+function sheetContent(){
+ switch(page){
+  case 'relic':return '<p>Keep one bonus for every remaining run on '+title(s.cube.l)+'.</p>'+offers().map(i=>{const [name,k,d]=relics[i];return row(k,name,d,button('choose-'+i,'Take','cost'))}).join('');
+  case 'work':return stats([['Power',fmt(power())],['Swings / s',(1/interval()).toFixed(1)],['Critical',Math.round(crit()*100)+'%']])+workshop();
+  case 'chips':return chipPage();
+  case 'map':return atlasPage();
+  case 'journal':return journalPage();
+  case 'rise':return risePage();
+  case 'confirm':return '<p>Restart at cube 1 and exchange all coins and workshop upgrades for '+prestige()+' permanent seeds? This cannot be undone.</p>'+button('ascend','Ascend now','major')+button('rise','Keep mining','major secondary');
+  case 'report':return report();
+  case 'settings':return button('sound','Sound effects • '+(s.sound?'On':'Off'),'major secondary')+button('motion','Reduced motion • '+(s.reduced?'On':'Off'),'major secondary')+button('resetView','Center view','major secondary')+button('help','How to play','major secondary')+'<p>'+(storageError?'Saving unavailable.':'Saved automatically on this device.')+' Add Corebreak to your home screen to play offline after the first load.</p>';
+  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Swipe quickly or drag the sky to rotate. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Spend them in the Workshop.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
+ }
+}
+function show(id,keep=false){
+ stop();tool=-1;page=id;hud();
+ const names={relic:'Relic found!',work:'Workshop',chips:'Chips',map:'World atlas',journal:'Journal',rise:'Ascension',confirm:'Ascend?',help:'How to play',settings:'Settings',report:summary?.won?'Core shattered!':summary?.energy?'Run banked':'Out of energy'};
+ const pos=keep?$('sheet').querySelector('article')?.scrollTop:0;
+ $('sheet').innerHTML='<div class="head"><h2>'+names[id]+'</h2>'+(id==='relic'?'':button('close','×','close'))+'</div>'+(['work','chips'].includes(id)?'<div class="wallet">'+money()+'</div>':'')+'<article>'+sheetContent()+'</article>';
+ if(!modal.open)modal.showModal();
+ $('sheet').querySelector('article').scrollTop=pos||0;
+}
+function closeSheet(){if(s.cube.pending)return;modal.close();page='';hud()}
+function stop(){pointer=null;hover=-1;droneTimer=0}
+function endRun(won){
+ stop();tool=-1;summary=finishRun(won);if(won){dirty=true;flakes=[];popups=[];rays=[];play(true,.91)}
+ save();show('report');
+}
+function rotate(a,b){s.angle+=a;s.pitch=clamp(s.pitch+b,-1.55,1.55);dirty=true;soon()}
+function changeWorld(){s.angle=.68;s.pitch=.55;dirty=true;flakes=[];popups=[];rays=[];save();closeSheet()}
+function action(id){
+ const [op,j]=id.split('-'),i=Number(j);
+ switch(op){
+  case 'choose':if(choose(i)){
+   play(true);save();closeSheet();
+   if(s.run&&s.run.energy<=0)endRun(false);else toast(relics[i][0]+' active');
+  }return;
+  case 'close':return closeSheet();
+  case 'sound':s.sound=!s.sound;if(s.sound)prepareSound();break;
+  case 'motion':s.reduced=!s.reduced;break;
+  case 'resetView':return changeWorld();
+  case 'left':return rotate(-Math.PI/4,0);
+  case 'right':return rotate(Math.PI/4,0);
+  case 'tab':tab=i;break;
+  case 'section':section=i;break;
+  case 'buy':if(buy(i))play(true,1.1);break;
+  case 'learn':if(learn(i))play(true);break;
+  case 'equip':if(!toggleChip(i))return toast('Remove a chip to free a socket');break;
+  case 'level':if(replayCube(i))changeWorld();return;
+  case 'return':if(s.park&&!s.run){s.cube=s.park;s.park=null;changeWorld()}return;
+  case 'ascend':if(ascend()){changeWorld();play(true);show('rise')}return;
+  case 'seed':if(invest(i))play(true);break;
+  case 'tool':if(!openAt(toolList[i][2]))return toast('Unlock '+toolList[i][1]+' after cube '+toolList[i][2]);tool=tool===i?-1:i;break;
+  case 'end':if(s.run)endRun(false);return;
+  default:return show(op);
+ }
+ save();hud();if(modal.open)show(page,op!=='section'&&op!=='tab');
+}
+document.addEventListener('click',e=>{
+ const target=e.target.closest('button[data-act]');if(target&&!target.disabled)action(target.dataset.act);
+ if(e.target===modal)closeSheet();
+});
+modal.addEventListener('cancel',event=>{event.preventDefault();closeSheet()});
+function strike(x,y,assist=false,drone=-1){
+ const how=drone>=0?3:tool;
+ if(dirty)rebuild();
+ const i=drone>=0?faces[Math.floor(Math.random()*faces.length)]?.i??pick(cx,cy,true):pick(x,y,assist);
+ if(i<0)return false;
+ const weak=s.cube.core&&boss(s.cube.l)&&target&&Math.hypot(x-target.x,y-target.y)<target.w*1.35;
+ const result=mine(i,how,Math.random,weak);if(!result)return false;
+ if(weak&&how<0)popups.push({x,y:y-25,text:'3×',col:'#8effff',d:.54});
+ particles(result,x,y,how);
+ if(drone<0){
+  if(how>=0){tool=-1;stop()}
+  play(result.shards>0||result.opened,result.broken.length>2?.8:1+Math.random()*.1);
+  next=performance.now()+interval()*1000/(s.run.boost>0?2:1);
+ }
+ if(result.opened){stop();if(!s.cube.pending&&s.run.energy)toast('Core exposed! Shatter the crystal')}
+ if(s.cube.pending){play(true);save();show('relic')}
+ else if(result.won||s.run.energy<=0)endRun(result.won);
+ else{hud();soon()}
+ return true;
+}
+function pos(e){const rect=field.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top}}
+field.oncontextmenu=e=>e.preventDefault();
+document.addEventListener('pointerdown',prepareSound,{passive:true});
+field.onpointerdown=e=>{
+ if(pointer||modal.open||e.button!==0)return;
+ field.setPointerCapture(e.pointerId);
+ const {x,y}=pos(e);hover=pick(x,y);
+ pointer={x,y,ox:x,oy:y,id:e.pointerId,time:performance.now(),mode:hover<0?'turn':'wait'};
+};
+field.onpointermove=e=>{
+ const {x,y}=pos(e);
+ if(!pointer){if(e.pointerType==='mouse')hover=pick(x,y);return}
+ if(pointer.id!==e.pointerId)return;
+ if(pointer.mode==='wait'&&Math.hypot(x-pointer.ox,y-pointer.oy)>8)pointer.mode='turn';
+ if(pointer.mode==='turn'){rotate((x-pointer.x)*.011,(y-pointer.y)*.011);hover=-1}
+ else hover=pick(x,y);
+ pointer.x=x;pointer.y=y;
+};
+field.onpointerup=e=>{
+ if(pointer?.id!==e.pointerId)return;
+ if(pointer.mode==='wait'&&(performance.now()>=next||tool>=0))strike(pointer.x,pointer.y);
+ stop();
+};
+field.onpointercancel=stop;
+field.onpointerleave=()=>{if(!pointer)hover=-1};
+document.addEventListener('keydown',e=>{
+ if(modal.open||e.target.closest('button'))return;
+ if(e.key.startsWith('Arrow')){e.preventDefault();rotate(e.key==='ArrowRight'?.16:e.key==='ArrowLeft'?-.16:0,e.key==='ArrowUp'?.13:e.key==='ArrowDown'?-.13:0)}
+ if(e.code==='Space'&&!pointer){prepareSound();e.preventDefault();pointer={x:W/2,y:H/2,mode:'dig',id:-1}}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&pointer?.id===-1)stop()});
+addEventListener('pagehide',()=>{stop();save()});
+addEventListener('blur',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();save()}});
+let lastTime=0;
+function tick(now){
+ requestAnimationFrame(tick);
+ if(modal.open||document.hidden)return;
+ const t=now/1000,dt=Math.min(.066,(now-lastTime)/1000);
+ if(dt<.032&&!pointer&&!dirty&&!popups.length&&!flakes.length)return;
+ lastTime=now;
+ if(pointer?.mode==='wait'&&now-pointer.time>145)pointer.mode='dig';
+ if(pointer?.mode==='dig'){
+  if(s.run)s.run.boost=Math.max(0,s.run.boost-dt);
+  if(now>=next)strike(pointer.x,pointer.y,true);
+  if(s.run&&pointer&&U(16)&&(droneTimer+=dt)>=1.35/((1+.2*U(17))*(1+.35*C(4)))){
+   droneTimer=0;
+   for(let j=0;j<U(16)&&pointer&&s.run;j++){
+    if(dirty)rebuild();strike(...dronePos(s.reduced?1:t,j),false,j);
+   }
+  }
+ }
+ render(t,dt);
+}
+$('brand').innerHTML=wordmark();$('settings').innerHTML=icon('gear');
+$('nav').innerHTML=[['work','hammer','Workshop'],['map','map','Worlds'],['chips','chip','Chips'],['journal','book','Journal'],['rise','rise','Ascend']].map(([id,k,name])=>button(id,icon(k)+name,id)).join('');
+function syncSize(){
+ if(W!==field.clientWidth||H!==field.clientHeight||ratio!==Math.min(2,devicePixelRatio))resize();
+ refreshDesk();
+}
+hud();syncSize();new ResizeObserver(syncSize).observe(field);
+addEventListener('resize',syncSize);
+if(s.cube.pending)show('relic');
+requestAnimationFrame(tick);
+if(storageError)toast('Storage unavailable • this session only');
