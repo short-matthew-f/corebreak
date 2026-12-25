@@ -315,3 +315,8 @@ article .pickBanner{margin-bottom:12px}
 #mission .track{position:relative}
 #mission .track span{position:absolute;top:0;bottom:0;width:3px;background:#e5a2ff;box-shadow:0 0 4px #ed9aff}
 @media(max-width:370px){.resources,.resources b{font-size:12px}.resources{padding:10px}.objective b{font-size:11px}}
+#controls .coreButton{font:750 14px DM,sans-serif;gap:5px;padding:0 11px;background:#ffd364;color:#392013;border:1px solid #ffeaad;box-shadow:inset 0 2px #fff0b2,0 2px #a96325}
+.coreButton svg{width:19px;height:19px}
+.complete,.maps .complete{color:#87ffce}
+.report h3{margin:2px 0 5px}
+@media(max-width:365px),(max-height:500px){#controls .coreButton{padding:0 6px;font-size:12px;gap:3px}.coreButton svg{width:16px;height:16px}}

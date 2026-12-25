@@ -220,7 +220,7 @@ function makeCube(l,asc,n=size(l)){
 }
 function newGame(){
  return {version:1,guild:guildState(),forge:freshForge(),cleared:0,high:0,asc:0,coins:0,shards:0,seeds:0,total:0,found:0,runs:0,best:0,
-  up:research.map(()=>0),chip:chips.map(()=>0),slots:[],legacy:legacies.map(()=>0),badges:[],seen:[],stars:Array(CAMPAIGN).fill(0),
+  up:research.map(()=>0),chip:chips.map(()=>0),slots:[],legacy:legacies.map(()=>0),badges:[],seen:[],excavated:[],stars:Array(CAMPAIGN).fill(0),
   jobs:0,job:0,cube:makeCube(1,0),park:null,run:null,sound:true,reduced:false,angle:.68,pitch:.55};
 }
 let s=newGame();
@@ -325,15 +325,25 @@ function sampleSurface(count,random,accept,apply){
   if(accept(j)&&!selected.has(j)){selected.add(j);apply(j)}
  }
 }
+// Meeting the quota unlocks the core. Only committing to it discards rock.
+const coreReady=b=>!b.core&&b.mined>=b.goal;
+const needsRoute=b=>coreReady(b)&&!b.digOn;
+function chooseRoute(faceCore){
+ const b=s.cube;
+ if(b.pending||!coreReady(b))return false;
+ if(faceCore)expose();
+ else b.digOn=true;
+ return true;
+}
 function expose(){
  const b=s.cube;
- surfaces.delete(b);b.cells.fill(null);b.damage={};b.cells[coreIndex(b)]='core';b.core=1;
+ surfaces.delete(b);b.cells.fill(null);b.damage={};b.cells[coreIndex(b)]='core';b.core=1;b.digOn=false;
 }
 // One action resolves a bounded queue of real voxel hits. Neighbor effects
 // never touch the core until the next action, even on a very large chain.
 function mine(i,tool=-1,random=Math.random,weak=false){
  const b=s.cube,n=side(b);
- if(b.pending||tool===3&&b.pact===3||!surface(i))return null;
+ if(b.pending||needsRoute(b)||tool===3&&b.pact===3||!surface(i))return null;
  if(tool>=0&&tool!==3&&(!(s.run?.tools||toolMax())[tool]||(s.run?.energy??capacity())<toolCost[tool]))return null;
  const r=startRun(),drone=tool===3,manual=tool===-1;
  const result={tnt:tool===0?s.forge.loaded:-1,helpers:[],magic:false,hits:[],broken:[],critical:false,opened:false,won:false,coins:r.coins,shards:r.shards};
@@ -538,13 +548,13 @@ function mine(i,tool=-1,random=Math.random,weak=false){
   const tier=Number(b.mined>=b.goal*.35)+Number(b.l>=12&&b.mined>=b.goal*.7);
   if(tier>b.layers){b.pending=Number(b.pending)+tier-b.layers;b.layers=tier}
  }
- if(!b.core&&b.mined>=b.goal){expose();result.opened=true}
+ if(!b.core&&b.mined===b.cells.length){expose();result.opened=true}
  result.coins=r.coins-result.coins;result.shards=r.shards-result.shards;
  return result;
 }
 function finishRun(won=false){
  const b=s.cube,r=s.run;if(!r)return;
- const l=b.l,replay=!!s.park;
+ const l=b.l,replay=!!s.park,full=b.mined===b.cells.length;
  let stars=0;
  if(won){
   stars=1+Number(b.trips<=4)+Number(b.rich>=Math.ceil(b.goal*.3));
@@ -552,7 +562,10 @@ function finishRun(won=false){
    if(b.pact){s.guild.pacts++;earnRunes(pacts[b.pact][2])}
    if(boss(l))earnRunes(2);
   }
-  if(l<=CAMPAIGN)s.stars[l-1]=Math.max(s.stars[l-1],stars);
+  if(l<=CAMPAIGN){
+   s.stars[l-1]=Math.max(s.stars[l-1],stars);
+   if(full&&!s.excavated.includes(l))s.excavated.push(l);
+  }
   award(Math.round(65*scaleOre(l)*(boss(l)?3:1)*(replay?.5:1)),replay?1:boss(l)?12:4);
   if(!replay){s.high=Math.max(s.high,l);s.cleared=l}
   s.cube=s.park||makeCube(l+1,s.asc);s.park=null;
@@ -561,7 +574,7 @@ function finishRun(won=false){
  s.runs++;s.run=null;
  const badgesWon=[];
  badges.forEach((a,i)=>{if(!s.badges.includes(i)&&a[3](s)){s.badges.push(i);s.shards+=5;s.found+=5;r.shards+=5;badgesWon.push(a[0])}});
- return {...r,l,width:side(b),stars,won,replay,badgesWon};
+ return {...r,l,width:side(b),stars,won,replay,full,badgesWon};
 }
 function replayCube(l){
  if(s.run||!Number.isInteger(l)||l<1||l>Math.min(CAMPAIGN,s.cleared))return false;
@@ -572,7 +585,7 @@ const prestige=()=>prestigeFor(s.cleared);
 function ascend(){
  if(!prestige()||s.run||s.park)return false;
  const before=s;s=newGame();
- for(const key of ['guild','forge','asc','high','seeds','shards','chip','slots','badges','seen','stars','legacy','jobs','job','sound','reduced','total','runs','found','best'])s[key]=before[key];
+ for(const key of ['guild','forge','asc','high','seeds','shards','chip','slots','badges','seen','stars','excavated','legacy','jobs','job','sound','reduced','total','runs','found','best'])s[key]=before[key];
  s.seeds+=prestigeFor(before.cleared);s.asc++;s.cube=makeCube(1,s.asc);return true;
 }
 function prestigeFor(l){return Math.floor(l/12)+Math.floor(l/30)}

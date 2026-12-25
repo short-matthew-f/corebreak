@@ -13,6 +13,12 @@ Excavate floating voxel islands and shatter their cores. The dig and all partial
 - Watch for golden relic chests starting on cube 3. Choose one of three bonuses for the rest of that dig. Pink marks on the progress bar give extra choices at 35% from cube 4 and 70% from cube 12. The bonuses stack.
 - Every sixth world is a Titan. Aim at the moving star on its core for triple pick damage.
 
+## Finishing a cube
+
+At the mining goal, choose **Face core now** to discard the remaining blocks and fight the core, or **Keep mining** to collect more loot. Your partial hits, remaining blocks and energy carry through the choice. Tap **Core** to reconsider at any time. Closing the choice keeps the terrain.
+
+After collecting the runestones, use **Find block** to center a remaining block. Once you mine the last one, the core appears automatically. Shatter it to earn a permanent **100%** mark on that world in the atlas. The mark survives ascension and is separate from the three stars. Extra runs still count toward the four-run star.
+
 ## Forge
 
 Open **Forge** beside TNT or from the Workshop. Break six basalt blocks to turn the Oak pick into a Stone pick. The material pouch lists sources for each ingredient. The hotbar shows a green dot when you can reforge.
@@ -26,7 +32,7 @@ Your Forge, inventory, enchantments and villagers survive ascension. Collect Aet
 
 ## Mining Guild
 
-**Scan** turns the nearest face toward a buried runestone. Hold the mint target to tunnel through to it. A broken stone pays one rune and causes a blast. Titan clears outside replays give two more runes. The remaining stones disappear when the core opens.
+**Scan** turns the nearest face toward a buried runestone. Hold the mint target to tunnel through to it. A broken stone pays one rune and causes a blast. Titan clears outside replays give two more runes. Choosing to face the core early removes any unmined runestones.
 
 - Spend runes on the Excavator, Prospector or Warden path. Each has five skills with five ranks. Invest two ranks to open the next skill, then meet its cube requirement. Refunding mastery between runs returns all skill costs.
 - Build seven village facilities with spare materials. Each takes five ranks to complete.

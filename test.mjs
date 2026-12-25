@@ -224,6 +224,7 @@ function campaign(assert,random,craft){
     while(s.cube.pending){
      assert.ok(!choose(-1));assert.ok(choose(offers()[0]));choices++;
     }
+    if(needsRoute(s.cube))assert.ok(chooseRoute(true));
     if(result.won){won=true;break}
    }
    assert.ok(won||!run.energy);
@@ -302,12 +303,50 @@ function depthTests(assert){
  // Cross two layer thresholds and smash a chest at once.
  s.cube=makeCube(12,0);s.cube.goal=1;
  const out=mine(s.cube.cells.indexOf('relic'));
- assert.ok(out.opened);assert.equal(s.cube.pending,3);
+ assert.ok(needsRoute(s.cube));assert.ok(!out.opened);assert.equal(s.cube.pending,3);
+ assert.equal(chooseRoute(true),false);
  const taken=new Set();
  while(s.cube.pending){
   const i=offers()[0];assert.ok(choose(i));taken.add(i);assert.ok(hasRelic(i));
  }
- assert.equal(taken.size,3);finishRun();
+ assert.equal(taken.size,3);assert.ok(chooseRoute(true));assert.ok(s.cube.core);finishRun();
  const old=JSON.stringify(g);assert.ok(ascend());assert.equal(JSON.stringify(s.guild),old);
  console.log('Passed migration, compact saves, pacts, stacked relics, skill refunds, buildings and pulse sigils.');
+}
+
+new Function('assert',source+'\n('+excavationTests.toString()+')(assert)')(assert);
+function excavationTests(assert){
+ const random=rnd(111);
+ // Reach the goal in a real cube. The exact remaining grid must survive the fork.
+ s.up[0]=20;
+ const reset=()=>{s=unpackSave(JSON.parse(packSave(s)));restoreDepth(s)};
+ function swing(){
+  const list=onSurface(),i=list[Math.floor(random()*list.length)];
+  const result=mine(i,-1,random);assert.ok(result);
+  if(!s.run.energy&&!result.won)finishRun();
+  return result;
+ }
+ while(!needsRoute(s.cube))swing();
+ const snapshot=packSave(s),remaining=s.cube.cells.filter(Boolean).length;
+ assert.equal(remaining,s.cube.cells.length-s.cube.mined);
+ assert.equal(mine(onSurface()[0]),null);reset();
+ assert.ok(needsRoute(s.cube));assert.ok(chooseRoute(true));assert.ok(s.cube.core);
+ assert.equal(chooseRoute(false),false);assert.ok(swing().won);
+ assert.equal(finishRun(true).full,false);assert.deepEqual(s.excavated,[]);
+ s=unpackSave(JSON.parse(snapshot));assert.ok(chooseRoute(false));
+ const before=s.total;
+ swing();finishRun();reset();
+ assert.equal(s.total,before+1);assert.ok(s.cube.digOn);assert.ok(!needsRoute(s.cube));
+ const parked=packSave(s);
+ s.cleared=1;assert.ok(replayCube(1));reset();
+ assert.ok(s.park.digOn);s.cube=s.park;s.park=null;
+ assert.ok(chooseRoute(true));assert.ok(s.cube.core);
+ s=unpackSave(JSON.parse(parked));
+ while(!s.cube.core)assert.equal(swing().opened,!!s.cube.core);
+ assert.equal(s.total,before+remaining);assert.equal(s.cube.mined,729);
+ assert.equal(s.cube.cells.filter(Boolean).length,1);
+ assert.equal(s.cleared,0);assert.ok(swing().won);
+ assert.ok(finishRun(true).full);assert.deepEqual(s.excavated,[1]);assert.equal(s.cube.l,2);
+ s.cleared=12;assert.ok(ascend());assert.deepEqual(s.excavated,[1]);
+ console.log('Passed immediate core, extra runs, reload, replay, full excavation and atlas checks.');
 }

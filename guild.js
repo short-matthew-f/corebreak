@@ -47,14 +47,15 @@ function guildAction(op,i){
 }
 function surveyHUD(){
  const b=s.cube;
- if(b.cells[scanIndex]!=='rune')scanIndex=-1;
- replace('scan',icon('scan')+'Scan '+unbroken(b).length);
+ if(!b.cells[scanIndex]||b.core)scanIndex=-1;
+ const count=unbroken(b).length;
+ replace('scan',icon('scan')+(b.digOn&&!count?'Find block':'Scan '+count));
  $('scan').classList.toggle('lit',scanIndex>=0);
  replace('guild',icon('rune')+'Guild '+fmt(s.guild.runes));
  replace('pulse',titanCount()?'Pulse '+(b.charge||0)+'/'+pulsePeriod():'');
 }
 function scan(){
- const b=s.cube,i=unbroken(b)[0];
+ const b=s.cube,i=unbroken(b)[0]??(b.digOn?onSurface().at(-1):null);
  if(i==null)return toast(b.stones.length?'All runestones collected':'Runestones arrive on the next cube');
  stop();orbitOnly=false;tool=-1;
  if(scanIndex===i&&Math.hypot(...beaconOffset())<2){scanIndex=-1;hud();return}
@@ -78,6 +79,6 @@ function drawBeacon(t){
  }
  g.fillStyle='#102439';g.fillRect(-44,-44,88,18);
  g.fillStyle='#96ffdf';g.fillRect(-2,-2,4,4);
- g.font='bold 11px Mono,monospace';g.textAlign='center';g.fillText('RUNESTONE',0,-31);
+ g.font='bold 11px Mono,monospace';g.textAlign='center';g.fillText(s.cube.cells[scanIndex]==='rune'?'RUNESTONE':'BLOCK',0,-31);
  g.restore();
 }

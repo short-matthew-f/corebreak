@@ -137,6 +137,7 @@ function bury(cells,n,l,asc){
  return stones;
 }
 function restoreDepth(player){
+ player.excavated??=[];
  player.guild??=guildState();
  player.guild.sigils??=[0,0,0,0];player.guild.active??=-1;
  const f=player.forge;
