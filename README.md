@@ -19,6 +19,12 @@ At the mining goal, choose **Face core now** to discard the remaining blocks and
 
 After collecting the runestones, use **Find block** to center a remaining block. Once you mine the last one, the core appears automatically. Shatter it to earn a permanent **100%** mark on that world in the atlas. The mark survives ascension and is separate from the three stars. Extra runs still count toward the four-run star.
 
+### Permanent crowns
+
+The first time you fully mine a numbered world and shatter its core, you earn **one crown** or **three on a Titan**. Each crown adds **10% damage, 5% coins from blocks and one base energy**. Bonuses stack additively with other crowns. For example, fully mining cubes 1–6 gives eight crowns for 80% more damage, 40% more coins from blocks and eight extra base energy.
+
+Check **Worlds** for your total bonuses. Crowns survive ascension. A first full clear on replay counts, and each numbered Beyond world has its own reward. The game automatically credits existing 100% marks. Earlier versions only recorded these marks for campaign worlds.
+
 ## Forge
 
 Open **Forge** beside TNT or from the Workshop. Break six basalt blocks to turn the Oak pick into a Stone pick. The material pouch lists sources for each ingredient. The hotbar shows a green dot when you can reforge.
@@ -62,7 +68,7 @@ Add the game to your home screen to play offline after the initial load. A pendi
 
 No package installation is needed. Serve this folder over local HTTP for development. Run the following with a recent Node.js installation.
 
-- `node test.mjs` checks targeting on all six faces, compares incremental mesh edits to a full rebuild, tests older grids, compact saves, pacts, buildings, mastery and sigils, then simulates 60 levels using the workshop and all 120 with the Forge and Guild.
+- `node test.mjs` checks targeting on all six faces, compares incremental mesh edits to a full rebuild, tests older grids, compact saves, full clears, crown bonuses, pacts, buildings, mastery and sigils, then simulates 60 levels using the workshop and all 120 with the Forge and Guild.
 - `node pack.mjs` writes a standalone offline HTML file in the parent directory.
 - `node pack.mjs --pages` writes a versioned service worker and installable game into `_site/`.
 

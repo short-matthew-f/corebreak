@@ -69,14 +69,18 @@ h2 svg{width:30px;height:30px}
 .tabs button{flex:1;min-height:36px;box-shadow:none;border:1px solid transparent;background:none;color:var(--muted);font-size:14px;border-radius:7px}
 .tabs button.selected,.maps .here{color:var(--gold);background:#35354a;border-color:#676170;box-shadow:inset 0 -2px #ffcd4b}
 article,.list{overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#424c69 #0000}
-#desk .list,article{overflow-y:auto}
+/* Keep scrolling and content insets on separate boxes. This keeps the
+   menu aligned with its fixed header during momentum scrolling on iOS. */
+#desk .list,article{overflow-y:auto;overflow-x:hidden;overscroll-behavior-x:none;scrollbar-gutter:stable}
+#sheet article{width:100%;min-width:0;min-height:0;padding:0;overscroll-behavior:none}
+.sheetBody{width:100%;min-width:0;padding:16px 20px 22px}
 #desk .list{flex:1;min-height:0;display:flex;flex-direction:column}
 .item{gap:12px;border-bottom:1px solid #34394f;min-height:75px;padding:13px 0}
 #desk .item{flex:1;min-height:78px;max-height:115px}
 .item:last-child{border:none}
 .sprite{background:#0e1327;border:1px solid #343a53;border-radius:10px;width:46px;height:46px;flex:none;justify-content:center}
 .sprite svg{width:31px;height:31px}
-.info{flex:1}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}
 .info strong{font-size:16px;line-height:1.2}
 .rank{margin-left:6px;font-size:11px;display:inline-block;color:#a6b6d4}
 p{color:#b9c3dd;font-size:14px;line-height:1.48;margin:8px 0 14px}
@@ -103,7 +107,6 @@ dialog::backdrop{background:#070817ba}
 .close{font:26px DM}
 #sheet .wallet{padding:10px 16px 0;justify-content:center;font-size:14px}
 #sheet .wallet span{height:34px}
-article{padding:16px 20px 22px}
 .stats{gap:8px;justify-content:space-around;margin-bottom:14px}
 .stats div{flex:1;background:#0f1427;padding:12px 0;border-radius:8px;text-align:center}
 .stats b,.stats small{display:block}
@@ -153,7 +156,7 @@ article h3:first-child{margin-top:0}
  .turn{left:1%;width:8%;height:44px}
  .turn+.turn{right:1%}
  #hint{font-size:12px;margin:0 0 7px}
- article{padding:12px 13px 16px}.head{padding:9px 14px}h2{font-size:21px}
+ .sheetBody{padding:12px 13px 16px}.head{padding:9px 14px}h2{font-size:21px}
  .item{min-height:69px}.stats small{font-size:10px}.stats b{font-size:14px}nav svg{height:24px;width:24px}
 }
 @media(max-width:365px){#brand svg:first-child{display:none}.rank{font-size:10px}nav button,nav .work{font-size:10px}.sprite{width:32px;height:32px}.sprite svg{width:22px;height:22px}.item{gap:6px}.cost{min-width:58px}.info strong{font-size:13px}.wallet span{padding:0 4px}}
@@ -320,3 +323,10 @@ article .pickBanner{margin-bottom:12px}
 .complete,.maps .complete{color:#87ffce}
 .report h3{margin:2px 0 5px}
 @media(max-width:365px),(max-height:500px){#controls .coreButton{padding:0 6px;font-size:12px;gap:3px}.coreButton svg{width:16px;height:16px}}
+
+.crowns{display:flex;align-items:center;gap:11px;border:1px solid #9c7543;background:linear-gradient(105deg,#423047,#26243c);border-radius:11px;padding:11px 12px;margin:12px 0}
+.crowns>svg{width:40px;height:40px;flex:none;filter:drop-shadow(0 3px #241629)}
+.crowns strong{font:750 16px Oxanium,DM,sans-serif;color:#ffda75}
+.perks{display:flex;flex-wrap:wrap;gap:3px 10px;color:#97ffdb;font:700 13px DM,sans-serif;margin-top:4px}
+.crownTotal{text-align:center;color:#ffde91;font-size:13px}
+@media(max-width:430px){.crowns{padding:10px 9px;gap:8px}.crowns>svg{width:32px;height:32px}.crowns strong{font-size:15px}.perks{font-size:12px;gap:2px 8px}}

@@ -93,15 +93,22 @@ function chipPage(){
   return row(k,name,locked?'Clear cube '+l:desc(n||1),locked?icon('lock'):'<div class="stack">'+button('learn-'+i,n===5?'MAX':cash(costChip(i),'gem'),'cost',n===5||s.shards<costChip(i)||!!s.run)+(n?button('equip-'+i,C(i)?'Remove':'Equip',C(i)?'equipped':'',!!s.run):'')+'</div>',locked?'':rank(n));
  }).join('');
 }
+const crownLabel=n=>n+' crown'+(n===1?'':'s');
+function crownPanel(n,title){
+ return '<div class="crowns">'+icon('crown')+'<div><strong>'+title+'</strong><div class="perks">'+
+  '<span>+'+crownPower(n)+'% damage</span><span>+'+crownCoins(n)+'% block coins</span><span>+'+n+' energy</span></div></div></div>';
+}
 function atlasPage(){
+ const crowns=crownCount(),completed=s.excavated.filter(l=>l<=CAMPAIGN).length;
  return stats([['This cycle',s.cleared],['Best',s.high],['Stars',s.stars.reduce((a,b)=>a+b,0)+'/'+(CAMPAIGN*3)]])+
  (s.park?button('return','Return to '+title(s.park.l),'major',!!s.run):'')+
- '<p>Earn a star for clearing, one for finishing within 4 runs, and one for mining ore equal to 30% of the goal. You’ve mined every block on '+s.excavated.length+' of '+CAMPAIGN+' worlds. '+(s.run?'End the run to replay.':'Select a cleared cube to replay it. Your current dig stays saved.')+'</p>'+
+ crownPanel(crowns||1,crowns?crownLabel(crowns)+' • Permanent bonuses':'Permanent bonuses per crown')+
+ '<p>Mine every block and break the core to earn a crown. Titans give three. Each world pays once, even on replay. You’ve fully mined '+completed+' of '+CAMPAIGN+' campaign worlds.</p><p>'+(s.run?'End the run to replay.':'Select a cleared cube to replay it. Your current dig stays saved.')+'</p>'+
  '<div class="tabs atlas">'+[0,1,2,3].map(i=>button('chapter-'+i,(30*i+1)+'–'+(30*i+30),i===mapChapter?'selected':'')).join('')+'</div>'+
  regions.slice(mapChapter*5,mapChapter*5+5).map(([name],i)=>'<h3>'+name+'</h3><div class="maps">'+Array.from({length:6},(_,j)=>{
   const l=mapChapter*30+i*6+j+1;
   return button('level-'+l,pad(l)+(s.excavated.includes(l)?'<small class="complete">100%</small>':'<small>'+size(l)+'³</small>')+stars(s.stars[l-1]),(l===s.cube.l?'here ':'')+(l>s.cleared?'future':''),!!s.run||l>s.cleared||!!s.park);
- }).join('')+'</div>').join('')+'<p>Beyond cube 120, the atlas loops through tougher worlds.</p>';
+ }).join('')+'</div>').join('')+'<p>Earn a star for clearing, one for finishing within 4 runs, and one for mining ore equal to 30% of the goal. Beyond cube 120, tougher worlds keep awarding crowns.</p>';
 }
 function journalPage(){
  const [job,q]=jobInfo();
@@ -113,7 +120,7 @@ function journalPage(){
 }
 function risePage(){
  return stats([['Ascensions',s.asc],['Seeds',s.seeds],['Next yield','+'+prestige()]])+
- '<p>Earn a seed every 12 cubes and a bonus seed every 30. Each ascension adds 25% base power, increases block strength by 17% and reshuffles the worlds.</p><p>You keep the Guild, Titan pulse, Forge, crew, materials, XP, chips, shards, stars, records and permanent upgrades. Restart at cube 1 with no coins or workshop ranks.</p>'+
+ '<p>Earn a seed every 12 cubes and a bonus seed every 30. Each ascension adds 25% base power, increases block strength by 17% and reshuffles the worlds.</p><p>You keep your crowns, the Guild, Titan pulse, Forge, crew, materials, XP, chips, shards, stars, records and permanent upgrades. Restart at cube 1 with no coins or workshop ranks.</p>'+
  button('confirm',s.run?'End run to ascend':s.park?'Return to frontier first':prestige()?'Ascend for '+prestige()+' seeds':'Clear cube 12 to ascend','major',!!s.run||!!s.park||!prestige())+
  '<h3>Permanent upgrades</h3>'+legacies.map(([name,k,desc],i)=>row(k,name,desc,button('seed-'+i,s.legacy[i]===10?'MAX':'1 seed','cost',!!s.run||!s.seeds||s.legacy[i]===10),rank(s.legacy[i]))).join('');
 }
@@ -122,10 +129,11 @@ function blocksLeft(b){
  return n.toLocaleString('en-US')+' block'+(n===1?'':'s');
 }
 function routePage(){
- const b=s.cube,runes=unbroken(b).length;
+ const b=s.cube,runes=unbroken(b).length,reward=crownReward(b.l);
  return '<div class="report">'+icon('core')+tag(title(b.l)+' • Goal reached')+'<h3>'+blocksLeft(b)+' left</h3></div>'+
  meter(b.mined,b.cells.length)+
- '<p>Keep mining for extra loot and a 100% mark in the atlas. Take as many runs as you need. Tap <strong>Core</strong> whenever you’re ready.</p>'+
+ (reward?crownPanel(reward,'100% reward • '+crownLabel(reward)):'<p class="complete">Crown reward already earned on this world.</p>')+
+ '<p>'+(reward?'Mine every block and break the core for a permanent bonus. ':'Keep mining for extra loot. ')+'Tap <strong>Core</strong> whenever you’re ready.</p>'+
  '<p>Facing the core now removes the remaining blocks'+(runes?', including '+runes+' runestone'+(runes===1?'':'s'):'')+'.</p>'+
  button('digOn',icon('pick')+'Keep mining','major')+button('faceCore',icon('core')+'Face core now','major secondary');
 }
@@ -133,7 +141,9 @@ function report(){
  const a=summary;
  const unlocks=a.won&&!a.replay?[...research.filter(v=>v[4]===a.l).map(v=>v[0]),...toolList.filter(v=>v[2]===a.l).map(v=>v[1]),...chips.filter(v=>v[2]===a.l&&a.l===s.high).map(v=>v[0]+' chip'),...([10,24,45,72,102].includes(a.l)?['Chip socket']:[]),...(s.high===a.l?[...sigils.filter(v=>v[2]===a.l).map(v=>v[0]+' sigil'),...picks.filter(v=>v[2]===a.l).map(v=>v[0]+' recipe'),...structures.filter(v=>v[1]===a.l).map(v=>v[0]),...charges.filter(v=>v[2]===a.l).map(v=>v[0]+' TNT'),...enchantments.filter(v=>v[2]===a.l).map(v=>v[0])]:[]),...(a.l===6?['Titan pulse']:a.l===1?['Guild pacts']:[]),...(a.l===12?['Ascension']:[])]:[];
  return '<div class="report">'+icon(a.won?'core':'battery')+tag(title(a.l)+' • Run '+s.runs)+(a.won?stars(a.stars):'<p>Your dig is saved. Battery and tools refilled.</p>')+'</div>'+
- (a.full?'<p class="complete">100% mined • '+(a.won?'Every block recovered!':'The core is ready.')+'</p>':'')+
+ (a.crowns?crownPanel(a.crowns,'100% mined • +'+crownLabel(a.crowns))+
+  '<p class="crownTotal">Permanent bonus earned • '+crownLabel(crownCount())+' total</p>':
+  a.full?'<p class="complete">100% mined • '+(a.won?'Crown reward already earned.':'Break the core to finish.')+'</p>':'')+
  stats([['Blocks',a.blocks],['Coins',cash(a.coins)],['Shards',cash(a.shards,'gem')]])+
  (a.runes?button('guild',icon('rune')+'+'+a.runes+(a.runes===1?' rune':' runes')+' • Visit the Guild','major secondary'):'')+
  lootReport(a)+(craftReady()?'<p class="nextPick">Ready to forge • '+picks[s.forge.tier+1][0]+' pickaxe</p>':'')+(a.jobs?'<p>Contracts paid ×'+a.jobs+'</p>':'')+(a.badgesWon.length?'<p>Badges • '+a.badgesWon.join(', ')+'</p>':'')+
@@ -157,14 +167,14 @@ function sheetContent(){
   case 'confirm':return '<p>Restart at cube 1 and exchange all coins and workshop upgrades for '+prestige()+' permanent seeds? This cannot be undone.</p>'+button('ascend','Ascend now','major')+button('rise','Keep mining','major secondary');
   case 'report':return report();
   case 'settings':return button('sound','Sound effects • '+(s.sound?'On':'Off'),'major secondary')+button('motion','Reduced motion • '+(s.reduced?'On':'Off'),'major secondary')+button('resetView','Center view','major secondary')+button('help','How to play','major secondary')+'<p>'+(storageError?'Saving unavailable.':'Saved automatically on this device.')+' Add Corebreak to your home screen to play offline after the first load.</p>';
-  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Drag to turn around the center. Tap Rotate for a safe way to inspect the cube without mining. Turn it upside down for deposits on the bottom. Pinch, scroll or use + and − to zoom. Tap the percentage to reset. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Use coins in the Workshop or hire helpers in the village.</p><h3>Mine the whole cube</h3><p>When you reach the goal, choose Keep mining to collect the rest. Scan points to remaining blocks once all runestones are gone. Tap Core to finish early, or clear every block and shatter the core for a 100% atlas mark. Your extra runs still count toward the four-run star.</p><h3>Scan and explore</h3><p>Tap Scan to face a buried runestone, then hold the mint target. Spend runes in the Guild. Pick a pact before starting a new cube for bonus runes. Build village facilities with the materials you find.</p><p>Rock gets harder as you dig deeper. From cube 4, earn a relic at 35% progress. From cube 12, get another at 70%. These stack with the chest bonus. Clear cube 6 to unlock a free pulse every few dozen swings. The Guild’s Pulse tab lets you customize it with sigils starting after cube 24.</p><h3>Forge</h3><p>Mine basalt for your first stone pick. Earn XP by breaking blocks. Spend it on enchantment books and bind them to the pick. The Forge also lets you craft special TNT and recruit villagers. Your whole Forge stays with you when you ascend.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
+  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Drag to turn around the center. Tap Rotate for a safe way to inspect the cube without mining. Turn it upside down for deposits on the bottom. Pinch, scroll or use + and − to zoom. Tap the percentage to reset. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Use coins in the Workshop or hire helpers in the village.</p><h3>Mine the whole cube</h3><p>When you reach the goal, choose Keep mining to collect the rest. Scan points to remaining blocks once all runestones are gone. Tap Core to finish early, or clear every block and shatter the core for a 100% atlas mark. Each first full clear gives one crown, or three on a Titan. Each crown permanently adds 10% damage, 5% coins from blocks and one base energy. Check Worlds for your totals. Your extra runs still count toward the four-run star.</p><h3>Scan and explore</h3><p>Tap Scan to face a buried runestone, then hold the mint target. Spend runes in the Guild. Pick a pact before starting a new cube for bonus runes. Build village facilities with the materials you find.</p><p>Rock gets harder as you dig deeper. From cube 4, earn a relic at 35% progress. From cube 12, get another at 70%. These stack with the chest bonus. Clear cube 6 to unlock a free pulse every few dozen swings. The Guild’s Pulse tab lets you customize it with sigils starting after cube 24.</p><h3>Forge</h3><p>Mine basalt for your first stone pick. Earn XP by breaking blocks. Spend it on enchantment books and bind them to the pick. The Forge also lets you craft special TNT and recruit villagers. Your whole Forge stays with you when you ascend.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
  }
 }
 function show(id,keep=false){
  stop();tool=-1;page=id;hud();
  const names={route:'Core unlocked',guild:'Mining Guild',refund:'Reset mastery?',forge:'Forge',relic:'Relic found!',work:'Workshop',chips:'Chips',map:'World atlas',journal:'Journal',rise:'Ascension',confirm:'Ascend?',help:'How to play',settings:'Settings',report:summary?.won?'Core shattered!':summary?.energy?'Run banked':'Out of energy'};
  const pos=keep?$('sheet').querySelector('article')?.scrollTop:0;
- $('sheet').innerHTML='<div class="head"><h2>'+names[id]+'</h2>'+(id==='relic'?'':button('close','×','close'))+'</div>'+(['work','chips'].includes(id)?'<div class="wallet">'+money()+'</div>':'')+(id==='forge'?'<div class="resources">'+cash(s.coins)+'<b>'+fmt(s.forge.xp)+' XP</b></div><div class="tabs forgeTabs">'+forgeTabs.map((name,i)=>button('bench-'+i,name,i===forgeTab?'selected':'')).join('')+'</div>':'')+(id==='guild'?guildHeader():'')+'<article>'+sheetContent()+'</article>';
+ $('sheet').innerHTML='<div class="head"><h2>'+names[id]+'</h2>'+(id==='relic'?'':button('close','×','close'))+'</div>'+(['work','chips'].includes(id)?'<div class="wallet">'+money()+'</div>':'')+(id==='forge'?'<div class="resources">'+cash(s.coins)+'<b>'+fmt(s.forge.xp)+' XP</b></div><div class="tabs forgeTabs">'+forgeTabs.map((name,i)=>button('bench-'+i,name,i===forgeTab?'selected':'')).join('')+'</div>':'')+(id==='guild'?guildHeader():'')+'<article><div class="sheetBody">'+sheetContent()+'</div></article>';
  if(!modal.open)modal.showModal();
  $('sheet').querySelector('article').scrollTop=pos||0;
 }

@@ -1,5 +1,6 @@
 // Original pixel sprites, drawn on a shared 16-unit grid.
 const sprites={
+ crown:'ab5526 M1 4h2v2h2v2h1V5h1V2h2v3h1v3h1V6h2V4h2v5h-1v5H2V9H1z|ffbd31 M1 4h2v2h2v2h1V5h1V2h2v3h1v3h1V6h2V4h2v4h-1v3H2V8H1zM3 12h10v1H3z|fff58d M1 4h2v3H1zm6-2h2v4H7zm6 2h2v3h-2zM3 9h3v1H3zm7 0h3v1h-3z|147f99 M6 8h4v3H6z|6dffdf M7 7h2v3H7z',
  pick:'bbd5ed M3 2h7v1h2v2h2v2h1v6h-2V9h-2V7H9V5H6V4H3z|ffffff M4 2h6v1H4zm7 2h1v2h-1z|b96735 M1 13h2v-2h2V9h2V7h2V5h2v3H9v2H7v2H5v2H3v1H1z|ffd469 M1 13h2v1H1zm3-3h2v1H4zm3-3h2v1H7z',
  coin:'e48122 M5 1h6v1h2v2h2v8h-2v2h-2v1H5v-1H3v-2H1V4h2V2h2z|ffda48 M5 1h6v1h2v2h1v7h-2v2H4v-2H2V4h1V2h2z|ff9d19 M5 4h6v6h-1v1H6v-1H5z|fff6ac M5 2h5v1H5zM3 4h1v4H3zm4 1h2v5H7z',
  gem:'3782ea M4 1h8v2h2v2h1v5h-2v2h-2v2H9v1H7v-1H5v-2H3v-2H1V5h1V3h2z|33dffc M4 1h8v2h2v4H2V3h2zm1 7h6v2H9v3H7v-3H5z|cdffff M5 2h5v1H5zM3 4h2v2H3z',

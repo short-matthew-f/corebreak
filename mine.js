@@ -225,8 +225,13 @@ function newGame(){
 }
 let s=newGame();
 const U=i=>s.up[i],C=i=>s.slots.includes(i)?s.chip[i]:0;
-const capacity=()=>Math.floor((18+V(1)*3+skill(10)*2+building(0)*3+C(10)*5+U(6)*2+s.legacy[1]*6)*(hasRelic(1)?1.5:1)*(s.cube.pact===2?.65:1));
-const power=(manual=true)=>(manual?picks[s.forge.tier][4]:1)*11*(hasRelic(0)?2:1)*(manual?1+skill(0)*.06:1+building(3)*.12)*(1+.16*C(15))*1.28**U(0)*(1+.35*s.legacy[0])*(1+.2*C(7))*(1+.25*s.asc);
+// Each numbered cube can award crowns once, even after ascension. Derive
+// totals from the existing 100% records so older saves benefit immediately.
+const crownReward=l=>s.excavated.includes(l)?0:boss(l)?3:1;
+const crownCount=()=>s.excavated.reduce((n,l)=>n+(boss(l)?3:1),0);
+const crownPower=n=>10*n,crownCoins=n=>5*n;
+const capacity=()=>Math.floor((18+crownCount()+V(1)*3+skill(10)*2+building(0)*3+C(10)*5+U(6)*2+s.legacy[1]*6)*(hasRelic(1)?1.5:1)*(s.cube.pact===2?.65:1));
+const power=(manual=true)=>(manual?picks[s.forge.tier][4]:1)*11*(hasRelic(0)?2:1)*(manual?1+skill(0)*.06:1+building(3)*.12)*(1+.16*C(15))*1.28**U(0)*(1+.35*s.legacy[0])*(1+.2*C(7))*(1+.25*s.asc)*(1+crownPower(crownCount())/100);
 const interval=()=>.30/(1+.14*U(1))/(1+.08*E(0));
 const price=i=>Math.ceil(research[i][1]*research[i][2]**U(i));
 const openAt=l=>s.cleared>=l;
@@ -362,6 +367,7 @@ function mine(i,tool=-1,random=Math.random,weak=false){
  if(result.critical&&E(10)){r.combo+=4*E(10);p*=1+E(10)*.10}
  if(b.core)p*=(1+.7*C(11)+.35*building(5))*(hasRelic(7)?3:1)*(manual&&s.forge.tier>=14?2:1);
  if(b.core)p*=(manual&&s.forge.tier>=6?1.35:1)*(1+.3*U(5))*(weak&&boss(b.l)&&manual?3:1);
+ const coinPercent=crownCoins(crownCount());
  const queue=[];let triggers=0;
  const hit=(j,amount)=>{if(b.cells[j])queue.push([j,amount])};
  const blast=(j,amount,rad=1)=>{hit(j,amount);for(const a of nearby(j,n,rad))hit(a,amount)};
@@ -513,7 +519,11 @@ function mine(i,tool=-1,random=Math.random,weak=false){
   collect(k,bonus*(skill(7)&&random()<.03*skill(7)?3:1));
   const gold=O[k][2]*(1+.05*skill(5))*(rich?1+.1*skill(9):1)*(s.forge.tier>=4?1.15:1)*(hasRelic(2)?2:1)*scaleOre(b.l)*(1+U(18)*.12)*(1+.30*s.legacy[2])*bonus*(C(1)&&k==='gold'?2:1);
   const gems=({gem:1,pearl:2,vault:3,ruby:4,dawn:8})[k]||0;
-  award(Math.ceil(gold),gems*bonus*(1+Math.floor(s.legacy[3]*.2+random())));
+  // Carry fractional coins across hits so cheap blocks pay exactly the
+  // same percentage as rich ones, including during large chain reactions.
+  const coins=Math.ceil(gold),extra=(s.coinRemainder||0)+coins*coinPercent;
+  s.coinRemainder=extra%100;
+  award(coins+Math.floor(extra/100),gems*bonus*(1+Math.floor(s.legacy[3]*.2+random())));
   if(k==='cell'||k==='gold'&&C(1))recharge(k==='cell'?3+U(8):1+C(1));
   if(k==='relic')b.pending=Number(b.pending)+1;
   if(k==='rune'){
@@ -555,16 +565,17 @@ function mine(i,tool=-1,random=Math.random,weak=false){
 function finishRun(won=false){
  const b=s.cube,r=s.run;if(!r)return;
  const l=b.l,replay=!!s.park,full=b.mined===b.cells.length;
- let stars=0;
+ let stars=0,crowns=0;
  if(won){
   stars=1+Number(b.trips<=4)+Number(b.rich>=Math.ceil(b.goal*.3));
   if(!replay){
    if(b.pact){s.guild.pacts++;earnRunes(pacts[b.pact][2])}
    if(boss(l))earnRunes(2);
   }
-  if(l<=CAMPAIGN){
-   s.stars[l-1]=Math.max(s.stars[l-1],stars);
-   if(full&&!s.excavated.includes(l))s.excavated.push(l);
+  if(l<=CAMPAIGN)s.stars[l-1]=Math.max(s.stars[l-1],stars);
+  if(full){
+   crowns=crownReward(l);
+   if(crowns)s.excavated.push(l);
   }
   award(Math.round(65*scaleOre(l)*(boss(l)?3:1)*(replay?.5:1)),replay?1:boss(l)?12:4);
   if(!replay){s.high=Math.max(s.high,l);s.cleared=l}
@@ -574,7 +585,7 @@ function finishRun(won=false){
  s.runs++;s.run=null;
  const badgesWon=[];
  badges.forEach((a,i)=>{if(!s.badges.includes(i)&&a[3](s)){s.badges.push(i);s.shards+=5;s.found+=5;r.shards+=5;badgesWon.push(a[0])}});
- return {...r,l,width:side(b),stars,won,replay,full,badgesWon};
+ return {...r,l,width:side(b),stars,won,replay,full,crowns,badgesWon};
 }
 function replayCube(l){
  if(s.run||!Number.isInteger(l)||l<1||l>Math.min(CAMPAIGN,s.cleared))return false;

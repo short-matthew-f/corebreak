@@ -346,7 +346,45 @@ function excavationTests(assert){
  assert.equal(s.total,before+remaining);assert.equal(s.cube.mined,729);
  assert.equal(s.cube.cells.filter(Boolean).length,1);
  assert.equal(s.cleared,0);assert.ok(swing().won);
- assert.ok(finishRun(true).full);assert.deepEqual(s.excavated,[1]);assert.equal(s.cube.l,2);
+ const clear=finishRun(true);
+ assert.ok(clear.full);assert.equal(clear.crowns,1);assert.deepEqual(s.excavated,[1]);assert.equal(s.cube.l,2);
  s.cleared=12;assert.ok(ascend());assert.deepEqual(s.excavated,[1]);
  console.log('Passed immediate core, extra runs, reload, replay, full excavation and atlas checks.');
+}
+
+new Function('assert',source+'\n('+crownTests.toString()+')(assert)')(assert);
+function crownTests(assert){
+ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' vs '+b);
+ const base=power(),toolPower=power(false),battery=capacity();
+ // Upgrade a pre-crown save. No new currency field or repeated grants.
+ s.excavated=[1,6];s=unpackSave(JSON.parse(packSave(s)));
+ restoreDepth(s);restoreDepth(s);
+ assert.equal(crownCount(),4);assert.equal(capacity(),battery+4);
+ close(power(),base*1.4);close(power(false),toolPower*1.4);
+ assert.equal(crownReward(6),0);assert.equal(crownReward(12),3);
+ // Coins accumulate in hundredths. 10 two-coin blocks pay exactly 21 at +5%.
+ s=newGame();s.excavated=[1];s.cube.cells.fill('rock');
+ for(let i=0;i<10;i++){
+  const result=mine(i,-1,()=>.99);assert.equal(result.broken.length,1);
+  if(i===3)s=unpackSave(JSON.parse(packSave(s)));
+ }
+ assert.equal(s.run.coins,21);assert.equal(s.coinRemainder,0);
+ finishRun();s.high=s.cleared=12;s.cube=makeCube(13,0);
+ function clearLast(){
+  const b=s.cube;
+  b.cells.fill(null);b.cells[0]='turf';b.mined=b.cells.length-1;b.digOn=true;b.layers=2;
+  b.damage[0]=hp(0)-1;assert.ok(mine(0).opened);
+  const i=coreIndex(b);b.damage[i]=hp(i)-1;assert.ok(mine(i).won);
+  return finishRun(true);
+ }
+ for(const [world,reward] of [[1,0],[6,3],[6,0],[2,1]]){
+  assert.ok(replayCube(world));
+  assert.equal(clearLast().crowns,reward);assert.equal(s.cube.l,13);
+ }
+ assert.equal(crownCount(),5);
+ s.cube=makeCube(121,0);assert.equal(clearLast().crowns,1);
+ assert.equal(crownCount(),6);assert.equal(s.stars.length,CAMPAIGN);
+ assert.ok(ascend());assert.equal(crownCount(),6);assert.equal(crownReward(1),0);
+ assert.equal(capacity(),battery+6);close(power(),base*1.25*1.6);
+ console.log('Passed retroactive crowns, stacked bonuses, replay, Titan, Beyond and ascension checks.');
 }
