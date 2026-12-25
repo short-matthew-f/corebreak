@@ -121,7 +121,7 @@ function forgePick(){
  return forgeHero()+'<div class="recipe">'+(next?
  '<h3>'+pickArt(f.tier+1).svg+' Forge '+next[0]+' pickaxe</h3><p>×'+next[4]+' base power • '+next[5]+'</p>'+
  ingredients(next[3])+button('reforge',s.high<next[2]?'Clear cube '+next[2]:'Reforge pickaxe','major',!craftReady()):
- '<h3>Voidglass mastered</h3>')+'</div>'+
+ '<h3>Worldheart mastered</h3>')+'</div>'+
  '<p>Reforging keeps every earlier perk and enchantment. The new base power replaces the old multiplier.</p>'+
  '<h3>Material pouch</h3><div class="pouch">'+Object.entries(supplies).map(([k,[name,,source]])=>'<div>'+itemGlyph(k)+'<span>'+name+'<b>'+fmt(f.bag[k])+'</b><small>'+source+'</small></span></div>').join('')+'</div>'+
  '<h3>Pickaxe path</h3>'+picks.map(([name,,l,,mult,desc],i)=>craftRow(pickArt(i).svg,name,'×'+mult+' power • '+desc,'<small>'+(i===f.tier?'Held':i<f.tier?'Forged':l?'Cube '+l:'Next')+'</small>')).join('');
@@ -131,7 +131,7 @@ function forgeEnchants(){
  return forgeHero()+'<div class="slots">'+Array.from({length:count},(_,i)=>{
   const j=f.bound[i];
   return j==null?'<span>Open slot</span>':button('unbind-'+j,tome(j)+enchantments[j][0]+' '+roman[f.runes[j]]+' ×');
- }).join('')+'</div><p>Earn XP by breaking blocks. Spend it on books, then bind them to your pick. Swap freely. Copper, Diamond and Moonsteel add slots.</p>'+
+ }).join('')+'</div><p>Earn XP by breaking blocks. Spend it on books, then bind them to your pick. Swap freely. Copper, Diamond, Moonsteel, Skybronze and Aurora add slots.</p>'+
  enchantments.map(([name,,l,desc],i)=>{
   const n=f.runes[i],locked=s.high<l;
   const detail=n?desc(n):desc(1);
@@ -142,7 +142,7 @@ function forgeTNT(){
  const f=s.forge;
  return '<p>Each blast uses one run charge and 5 energy. Craft a special charge to load it. When the stack runs out, your next charge uses regular TNT.</p>'+
  charges.map(([name,,l,cost,desc],i)=>'<div class="recipe">'+craftRow(tntArt(i).svg,name+(i?' TNT ×'+f.stock[i]:''),desc,button('load-'+i,f.loaded===i?'Loaded':'Load','cost',f.loaded===i||i>0&&!f.stock[i]))+
- (i?ingredients(cost)+button('pack-'+i,s.high<l?'Clear cube '+l:'Craft & load','major',s.high<l||!hasItems(cost)):'')+'</div>').join('')+'<p>Collect powder by breaking red blast ore. The Workshop’s Tools tab upgrades all TNT.</p>';
+ (i?ingredients(cost)+'<div class="destinations">'+button('pack-'+i,s.high<l?'Clear cube '+l:'Craft & load','major',s.high<l||!hasItems(cost))+(s.high>=l?button('bundle-'+i,'Craft ×5','major secondary',!hasItems(bundle(cost,5))):'')+'</div>':'')+'</div>').join('')+'<p>Collect powder by breaking red blast ore. The Workshop’s Tools tab upgrades all TNT.</p>';
 }
 // A new cottage lights up as the crew builds each bunk.
 function villageSky(beds){
@@ -187,6 +187,7 @@ function forgeActions(op,i){
   case 'reforge':if(reforge())return picks[f.tier][0]+' pickaxe forged!';break;
   case 'enchant':if(enchant(i))return enchantments[i][0]+' '+roman[f.runes[i]]+(E(i)?' bound':' learned');break;
   case 'unbind':return attune(i)?E(i)?'Enchantment bound':'Book stored':'Unbind a book to free a slot';
+  case 'bundle':if(packTNT(i,5))return charges[i][0]+' TNT ×5 loaded';break;
   case 'pack':if(packTNT(i))return charges[i][0]+' TNT loaded';break;
   case 'load':if(loadTNT(i))return charges[i][0]+' loaded';break;
   case 'hire':if(hire(i))return villagers[i][0]+' reached rank '+roman[f.crew[i]];break;
@@ -208,11 +209,12 @@ function miningEffects(result,x,y,tool){
  if(s.reduced)return;
  const now=performance.now();
  if(tool===-1)swing={x,y,now,duration:Math.min(225,interval()*950),magic:result.magic};
+ if(result.pulse)pulse={now,x,y,type:-1};
  if(tool===0)pulse={now,x,y,type:result.tnt};
  for(const [id,targets] of result.helpers){
   const origin=crewPosition(id);
   for(const i of targets){
-   const dest=faces.find(f=>f.i===i);
+   const dest=faceById[i];
    crewShots.push({id,now,origin,x:dest?.x??x,y:dest?.y??y});
   }
  }
@@ -241,9 +243,13 @@ function paintEquipment(t){
   if(v>=1)pulse=null;
   else{
    const {type,x,y}=pulse,w=Math.max(23,unit*1.2)*(1-v);
-   g.save();g.globalAlpha=1-v;g.strokeStyle='#'+charges[type][1];g.lineWidth=7*(1-v);
-   g.beginPath();g.arc(x,y,(type===3?140:90)*Math.sqrt(v),0,2*Math.PI);g.stroke();
-   g.drawImage(tntArt(type).c,x-w/2,y-w/2,w,w);g.restore();
+   g.save();g.globalAlpha=1-v;g.strokeStyle=type<0?'#ffdf7b':'#'+charges[type][1];g.lineWidth=7*(1-v);
+   g.beginPath();g.arc(x,y,(type<0?180:type>=3?140:90)*Math.sqrt(v),0,2*Math.PI);g.stroke();
+   if(type<0){
+    g.strokeStyle='#87ffde';g.translate(x,y);g.rotate(Math.PI/4);
+    const width=145*Math.sqrt(v);g.strokeRect(-width/2,-width/2,width,width);
+   }else g.drawImage(tntArt(type).c,x-w/2,y-w/2,w,w);
+   g.restore();
   }
  }
  crewShots=crewShots.filter(q=>now-q.now<410);

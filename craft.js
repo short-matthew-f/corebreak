@@ -60,7 +60,7 @@ function restoreForge(player){
 }
 const E=i=>s.forge.bound.includes(i)?s.forge.runes[i]:0;
 const V=i=>s.forge.party.includes(i)?s.forge.crew[i]:0;
-const slotsFor=tier=>1+Number(tier>=2)+Number(tier>=5)+Number(tier>=8);
+const slotsFor=tier=>1+Number(tier>=2)+Number(tier>=5)+Number(tier>=8)+Number(tier>=10)+Number(tier>=13);
 const spellCost=i=>enchantments[i][1]*3**s.forge.runes[i];
 const hireCost=i=>villagers[i][3]*5**s.forge.crew[i];
 const roomCosts=[null,{stone:70,copper:30},{stone:300,iron:80,gold:60}];
@@ -93,10 +93,10 @@ function attune(i){
  const f=s.forge;
  return !!f.runes[i]&&switchMember(f.bound,i,slotsFor(f.tier));
 }
-function packTNT(i){
+function packTNT(i,count=1){
  const f=s.forge,item=charges[i];
- if(!item||!i||s.high<item[2]||!spend(item[3]))return false;
- f.stock[i]++;f.loaded=i;return true;
+ if(!item||!i||s.high<item[2]||![1,5].includes(count)||!spend(bundle(item[3],count)))return false;
+ f.stock[i]+=count;f.loaded=i;return true;
 }
 function loadTNT(i){
  if(i!==0&&!s.forge.stock[i])return false;
@@ -122,15 +122,15 @@ function buildBunk(){
 }
 function collect(kind,count){
  const f=s.forge,r=s.run;
- const material=kind==='armor'?'iron':kind==='rock'?'stone':supplies[kind]?kind:
-  ['core','gem','relic','frost','spores','ember','jade','pearl','vault','moon','void'].includes(kind)?'dust':null;
+ const material=crystalType(kind)??(kind==='armor'?'iron':kind==='rock'?'stone':supplies[kind]?kind:
+  ['core','gem','relic','frost','spores','ember','jade','pearl','vault','moon','void'].includes(kind)?'dust':null);
  if(material){
   const quantity=count*(kind==='core'?6:1);
   f.bag[material]+=quantity;
   r.loot[material]=(r.loot[material]||0)+quantity;
  }
  const value=kind==='core'?30:kind==='rock'||kind==='turf'?1:2;
- const extra=(f.fraction||0)+value*V(3)*12;
+ const extra=(f.fraction||0)+value*(V(3)*12+skill(6)*5+C(15)*16);
  f.fraction=extra%100;
  const xp=value+Math.floor(extra/100);
  f.xp+=xp;r.xp+=xp;

@@ -22,13 +22,49 @@ function rayPick(x,y){
  const {forward,right,down,eye,focal}=camera;
  const u=(x-cx)/focal,v=(y-cy)/focal;
  const dir=forward.map((q,j)=>u*right[j]+v*down[j]-q);
+ // Walk the ray through the grid. Only the thin band above the surface
+ // needs individual face intersections for the non-cubic garden props.
+ const {b,groups}=geometry,n=side(b),origin=eye.map(q=>q+n/2);
+ let near=0,far=Infinity;
+ const lo=[-1,0,-1],hi=[n+1,n+2,n+1];
+ for(let j=0;j<3;j++){
+  if(Math.abs(dir[j])<1e-12){
+   if(origin[j]<lo[j]||origin[j]>=hi[j])return -1;
+   continue;
+  }
+  const a=(lo[j]-origin[j])/dir[j],d=(hi[j]-origin[j])/dir[j];
+  near=Math.max(near,Math.min(a,d));far=Math.min(far,Math.max(a,d));
+ }
+ if(near>=far)return -1;
+ const cell=origin.map((o,j)=>Math.floor(o+(near+1e-8)*dir[j]));
+ const step=dir.map(Math.sign),delta=dir.map(v=>Math.abs(1/v));
+ const next=cell.map((q,j)=>step[j]?(q+(step[j]>0?1:0)-origin[j])/dir[j]:Infinity);
  let nearest=Infinity,answer=-1;
- for(const face of geometry.quads){
-  const {j,sign,p,a,b,du,dv,i}=face;
-  if(sign*dir[j]>=0)continue;
-  const t=(p[j]-eye[j])/dir[j];
-  if(t<=0||t>=nearest||Math.abs(eye[a]+t*dir[a]-p[a])>du+1e-7||Math.abs(eye[b]+t*dir[b]-p[b])>dv+1e-7)continue;
-  nearest=t;answer=i;
+ while(near<far-1e-9){
+  const [x,y,z]=cell;
+  if(y>=n){
+   for(let u=Math.max(0,x-1);u<=Math.min(n-1,x+1);u++)
+    for(let v=Math.max(0,z-1);v<=Math.min(n-1,z+1);v++){
+     const root=idx(u,n-1,v,n);
+     if(b.cells[root]!=='turf')continue;
+     for(const f of groups[root]||[]){
+      const {j,sign,p,a,b:d,du,dv}=f;
+      if(du===.5&&dv===.5||sign*dir[j]>=0)continue;
+      const t=(p[j]-eye[j])/dir[j];
+      if(t<=0||t>=nearest||Math.abs(eye[a]+t*dir[a]-p[a])>du+1e-7||Math.abs(eye[d]+t*dir[d]-p[d])>dv+1e-7)continue;
+      nearest=t;answer=root;
+     }
+    }
+  }else if(x>=0&&x<n&&z>=0&&z<n&&y>=0){
+   const i=idx(x,y,z,n);
+   if(b.cells[i])return nearest<near?answer:i;
+  }
+  near=Math.min(...next);
+  if(nearest<near)break;
+  // At an edge or corner, enter the touching cells one axis at a time.
+  // A diagonal step could select a sealed block behind two missing corners.
+  const axis=next.indexOf(near);
+  cell[axis]+=step[axis];next[axis]+=delta[axis];
  }
  return answer;
 }
@@ -59,7 +95,7 @@ function makeGeometry(b){
  const quads=[],tiles=new Map(),sheet=canvas(512,512),ctx=sheet.getContext('2d');
  const groups=[],changed=new Set();
  let data=new Float32Array(48*1024);
- const mesh={quads,changed,sheet,b,update,data:null,tileCount:0};
+ const mesh={quads,groups,changed,sheet,b,update,data:null,tileCount:0};
  function tile(tex,cracks=0){
   let choices=tiles.get(tex);
   if(!choices){choices=[];tiles.set(tex,choices)}
@@ -176,12 +212,13 @@ function makeGeometry(b){
  update();
  return mesh;
 }
+let faceById=[];
 function rebuild(){
  dirty=false;renderDirty=true;
  const b=s.cube;
  if(skyLevel!==b.l)landscape();
  orbitCamera(side(b));
- faces=[];
+ faces=[];faceById=[];
  if(b.core){terrain.hidden=true;return}
  terrain.hidden=false;
  if(geometry?.b!==b)geometry=makeGeometry(b);
@@ -189,7 +226,8 @@ function rebuild(){
  for(const f of geometry.quads){
   if(f.du!==.5||f.dv!==.5||f.sign*(camera.eye[f.j]-f.p[f.j])<=0)continue;
   const {x,y}=project(f.p);
-  faces.push({x,y,i:f.i,k:b.cells[f.i]});
+  const face={x,y,i:f.i,k:b.cells[f.i]};
+  faces.push(face);faceById[f.i]??=face;
  }
 }
 function sunlight(){

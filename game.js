@@ -1,15 +1,15 @@
 const KEY='corebreak-save-1',modal=$('modal');
 let storageError=false;
 try{
- const raw=JSON.parse(localStorage.getItem(KEY));if(raw?.version===1&&raw.cube?.cells)s=raw;
+ const raw=JSON.parse(localStorage.getItem(KEY));if(raw?.version===1&&raw.cube?.cells)s=unpackSave(raw);
 }catch{storageError=true}
-restoreForge(s);
+restoreForge(s);restoreDepth(s);
 let deskKey,orbitOnly=false,turning=null,pinch=null;
 const fingers=new Map();
 let active=!!s.run,pointer=null,tool=-1,tab=0,page='',section=0,summary,noticeTimer,audioCtx,samples,next=0,droneTimer=0,saveTimer;
 function save(){
  clearTimeout(saveTimer);saveTimer=null;
- try{localStorage.setItem(KEY,JSON.stringify(s))}catch{if(!storageError)toast('Storage unavailable • this session only');storageError=true}
+ try{localStorage.setItem(KEY,packSave(s))}catch{if(!storageError)toast('Storage unavailable • this session only');storageError=true}
 }
 function soon(){if(!saveTimer)saveTimer=setTimeout(save,300)}
 function prepareSound(){
@@ -33,7 +33,11 @@ function fmt(n){
 const pad=n=>String(n).padStart(2,'0');
 const button=(id,label,style='',disabled=false)=>'<button data-act="'+id+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
 const cash=(n,k='coin')=>icon(k)+fmt(n);
-const meter=(v,max)=>'<div class="track"><i style="width:'+clamp(v/max*100,0,100)+'%"></i></div>';
+const meter=(v,max,marks='')=>'<div class="track"><i style="width:'+clamp(v/max*100,0,100)+'%"></i>'+marks+'</div>';
+function layerMarks(b){
+ if(b.layers==null||b.l<4)return '';
+ return [35,70].slice(b.layers,b.l<12?1:2).map(m=>'<span title="Relic at '+m+'%" style="left:'+m+'%"></span>').join('');
+}
 const stats=arr=>'<div class="stats">'+arr.map(([key,val])=>'<div><b>'+val+'</b><small>'+key+'</small></div>').join('')+'</div>';
 const row=(k,name,desc,end,tag='')=>'<div class="item"><div class="sprite">'+icon(k)+'</div><div class="info"><strong>'+name+'</strong>'+tag+'<p>'+desc+'</p></div>'+end+'</div>';
 const rank=n=>'<small class="rank">Lv.'+n+'</small>';
@@ -70,10 +74,11 @@ function hud(){
  $('dimensions').title=fmt(b.cells.length)+' blocks';
  replace('wallet',money());
  replace('sound',icon(s.sound?'sound':'mute'));
- replace('mission',tag((s.park?'Replay':boss(l)?'Titan cube':'Cube')+' '+pad(l)+' &nbsp;•&nbsp; '+world(l)[0])+'<h1>'+title(l)+'</h1>'+
+ replace('mission',tag((s.park?'Replay':boss(l)?'Titan cube':'Cube')+' '+pad(l)+' &nbsp;•&nbsp; '+(b.pact?pacts[b.pact][0]:world(l)[0]))+'<h1>'+title(l)+'</h1>'+
  (b.core?'<div class="objective">Break the core <b>'+fmt(hp(coreIndex(b))-(b.damage[coreIndex(b)]||0))+' HP</b></div>'+meter(hp(coreIndex(b))-(b.damage[coreIndex(b)]||0),hp(coreIndex(b))):
- '<div class="objective">Uncover the core <b>'+b.mined+' / '+b.goal+'</b></div>'+meter(b.mined,b.goal)));
- replace('hint',orbitOnly&&!b.core?'Drag to rotate • Tap Rotate again to mine':tool>=0?(tool===0?charges[f.loaded][0]:toolList[tool][1])+' • '+toolCost[tool]+' energy • Tap a block to fire':b.core?(boss(l)?'Aim for the moving star • 3× damage':'Hold the crystal to shatter it'):r&&r.combo>=10?'Combo ×'+r.combo+' &nbsp; • &nbsp; +'+Math.round(Math.min(5,Math.floor(r.combo/10))*(8+U(9)*5))+'% power'+(r.boost>0?' • Overdrive':''):b.relic>=0?relics[b.relic][0]+' active • Drag to rotate':l>=3&&!b.pending?'Find the gold chest • Drag to rotate':'Hold to mine &nbsp; • &nbsp; Drag to rotate');
+ '<div class="objective">Uncover the core <b>'+b.mined+' / '+b.goal+'</b></div>'+meter(b.mined,b.goal,layerMarks(b))));
+ surveyHUD();
+ replace('hint',orbitOnly&&!b.core?'Drag to rotate • Tap Rotate again to mine':tool>=0?(tool===0?charges[f.loaded][0]:toolList[tool][1])+' • '+toolCost[tool]+' energy • Tap a block to fire':b.core?(boss(l)?'Aim for the moving star • 3× damage':'Hold the crystal to shatter it'):scanIndex>=0?'Hold the target to dig to the runestone':r&&r.combo>=10?'Combo ×'+r.combo+' &nbsp; • &nbsp; +'+Math.round(Math.min(5,Math.floor(r.combo/10))*(8+U(9)*5))+'% power'+(r.boost>0?' • Overdrive':''):b.relic>=0?(b.extras.length?1+b.extras.length+' relics':relics[b.relic][0])+' active • Drag to rotate':l>=3&&!b.pending?'Find the gold chest • Drag to rotate':'Hold to mine &nbsp; • &nbsp; Drag to rotate');
  replace('energy',icon('bolt')+'<strong>Energy</strong>'+meter(e,cap)+'<b>'+e+' / '+cap+'</b>');
  $('energy').className=e<cap*.25?'low':'';
  replace('tools',button('forge',pickArt().svg+'<span>Forge</span>','mainPick'+(f.bound.length?' enchanted':'')+(craftReady()?' ready':''))+
@@ -82,49 +87,53 @@ function hud(){
  $('nav').querySelector('.work').classList.toggle('ready',research.some((a,i)=>openAt(a[4])&&U(i)<a[3]&&price(i)<=s.coins));
 }
 function chipPage(){
- return '<p>'+s.slots.length+' / '+socketCount()+' sockets in use. '+(s.run?'End this run to change chips.':'New sockets at cubes 10, 24 and 45. Chips survive ascension.')+'</p>'+chips.map(([name,k,l,desc],i)=>{
+ return '<p>'+s.slots.length+' / '+socketCount()+' sockets in use. '+(s.run?'End this run to change chips.':'New sockets at cubes 10, 24, 45, 72 and 102. Chips survive ascension.')+'</p>'+chips.map(([name,k,l,desc],i)=>{
   let n=s.chip[i],locked=s.high<l;
   return row(k,name,locked?'Clear cube '+l:desc(n||1),locked?icon('lock'):'<div class="stack">'+button('learn-'+i,n===5?'MAX':cash(costChip(i),'gem'),'cost',n===5||s.shards<costChip(i)||!!s.run)+(n?button('equip-'+i,C(i)?'Remove':'Equip',C(i)?'equipped':'',!!s.run):'')+'</div>',locked?'':rank(n));
  }).join('');
 }
 function atlasPage(){
- return stats([['This cycle',s.cleared],['Best',s.high],['Stars',s.stars.reduce((a,b)=>a+b,0)+'/180']])+
+ return stats([['This cycle',s.cleared],['Best',s.high],['Stars',s.stars.reduce((a,b)=>a+b,0)+'/'+(CAMPAIGN*3)]])+
  (s.park?button('return','Return to '+title(s.park.l),'major',!!s.run):'')+
  '<p>Earn a star for clearing, one for finishing within 4 runs, and one for mining ore equal to 30% of the goal. '+(s.run?'End the run to replay.':'Select a cleared cube to replay it. Your current dig stays saved.')+'</p>'+
- regions.map(([name],i)=>'<h3>'+name+'</h3><div class="maps">'+Array.from({length:6},(_,j)=>{
-  const l=i*6+j+1;
+ '<div class="tabs atlas">'+[0,1,2,3].map(i=>button('chapter-'+i,(30*i+1)+'–'+(30*i+30),i===mapChapter?'selected':'')).join('')+'</div>'+
+ regions.slice(mapChapter*5,mapChapter*5+5).map(([name],i)=>'<h3>'+name+'</h3><div class="maps">'+Array.from({length:6},(_,j)=>{
+  const l=mapChapter*30+i*6+j+1;
   return button('level-'+l,pad(l)+'<small>'+size(l)+'³</small>'+stars(s.stars[l-1]),(l===s.cube.l?'here ':'')+(l>s.cleared?'future':''),!!s.run||l>s.cleared||!!s.park);
- }).join('')+'</div>').join('')+'<p>Beyond cube 60, the atlas loops through tougher worlds.</p>';
+ }).join('')+'</div>').join('')+'<p>Beyond cube 120, the atlas loops through tougher worlds.</p>';
 }
 function journalPage(){
  const [job,q]=jobInfo();
  return stats([['Blocks',fmt(s.total)],['Best chain',fmt(s.best)],['Runs',fmt(s.runs)]])+
  '<h3>Contract '+(s.jobs+1)+' • '+job+' &nbsp; '+s.job+'/'+q+'</h3>'+meter(s.job,q)+'<p>Automatically pays '+fmt(Math.round(40*scaleOre(s.cube.l)*(1+.15*U(21))))+' coins and 2 shards. '+s.jobs+' completed.</p>'+
- '<div class="tabs">'+button('section-0','Field guide',section?'':'selected')+button('section-1','Badges '+s.badges.length+'/12',section?'selected':'')+'</div>'+
+ '<div class="tabs">'+button('section-0','Field guide',section?'':'selected')+button('section-1','Badges '+s.badges.length+'/'+badges.length,section?'selected':'')+'</div>'+
  (section?badges.map(([name,desc,k],i)=>row(k,name,desc,s.badges.includes(i)?icon('star'):cash(5,'gem'))).join(''):
  Object.entries(O).map(([k,[name,,,color,desc]])=>row(k,name,desc,s.seen.includes(k)?'<small>Found</small>':'')).join(''));
 }
 function risePage(){
  return stats([['Ascensions',s.asc],['Seeds',s.seeds],['Next yield','+'+prestige()]])+
- '<p>Earn a seed every 12 cubes and a bonus seed every 30. Each ascension adds 25% base power, increases block strength by 17% and reshuffles the worlds.</p><p>You keep the Forge, crew, materials, XP, chips, shards, stars, records and permanent upgrades. Restart at cube 1 with no coins or workshop ranks.</p>'+
+ '<p>Earn a seed every 12 cubes and a bonus seed every 30. Each ascension adds 25% base power, increases block strength by 17% and reshuffles the worlds.</p><p>You keep the Guild, Titan pulse, Forge, crew, materials, XP, chips, shards, stars, records and permanent upgrades. Restart at cube 1 with no coins or workshop ranks.</p>'+
  button('confirm',s.run?'End run to ascend':s.park?'Return to frontier first':prestige()?'Ascend for '+prestige()+' seeds':'Clear cube 12 to ascend','major',!!s.run||!!s.park||!prestige())+
  '<h3>Permanent upgrades</h3>'+legacies.map(([name,k,desc],i)=>row(k,name,desc,button('seed-'+i,s.legacy[i]===10?'MAX':'1 seed','cost',!!s.run||!s.seeds||s.legacy[i]===10),rank(s.legacy[i]))).join('');
 }
 function report(){
  const a=summary;
- const unlocks=a.won&&!a.replay?[...research.filter(v=>v[4]===a.l).map(v=>v[0]),...toolList.filter(v=>v[2]===a.l).map(v=>v[1]),...chips.filter(v=>v[2]===a.l&&a.l===s.high).map(v=>v[0]+' chip'),...([10,24,45].includes(a.l)?['Chip socket']:[]),...(a.l===12?['Ascension']:[])]:[];
+ const unlocks=a.won&&!a.replay?[...research.filter(v=>v[4]===a.l).map(v=>v[0]),...toolList.filter(v=>v[2]===a.l).map(v=>v[1]),...chips.filter(v=>v[2]===a.l&&a.l===s.high).map(v=>v[0]+' chip'),...([10,24,45,72,102].includes(a.l)?['Chip socket']:[]),...(s.high===a.l?[...sigils.filter(v=>v[2]===a.l).map(v=>v[0]+' sigil'),...picks.filter(v=>v[2]===a.l).map(v=>v[0]+' recipe'),...structures.filter(v=>v[1]===a.l).map(v=>v[0]),...charges.filter(v=>v[2]===a.l).map(v=>v[0]+' TNT'),...enchantments.filter(v=>v[2]===a.l).map(v=>v[0])]:[]),...(a.l===6?['Titan pulse']:a.l===1?['Guild pacts']:[]),...(a.l===12?['Ascension']:[])]:[];
  return '<div class="report">'+icon(a.won?'core':'battery')+tag(title(a.l)+' • Run '+s.runs)+(a.won?stars(a.stars):'<p>Your dig is saved. Battery and tools refilled.</p>')+'</div>'+
  stats([['Blocks',a.blocks],['Coins',cash(a.coins)],['Shards',cash(a.shards,'gem')]])+
+ (a.runes?button('guild',icon('rune')+'+'+a.runes+(a.runes===1?' rune':' runes')+' • Visit the Guild','major secondary'):'')+
  lootReport(a)+(craftReady()?'<p class="nextPick">Ready to forge • '+picks[s.forge.tier+1][0]+' pickaxe</p>':'')+(a.jobs?'<p>Contracts paid ×'+a.jobs+'</p>':'')+(a.badgesWon.length?'<p>Badges • '+a.badgesWon.join(', ')+'</p>':'')+
  (a.won&&!a.replay&&a.width<side(s.cube)?'<p>Next cube grows to '+Array(3).fill(side(s.cube)).join(' × ')+' • '+fmt(s.cube.cells.length)+' blocks</p>':'')+
  (unlocks.length?'<p>Unlocked • '+unlocks.join(', ')+'</p>':'')+
- (a.won&&a.l===60?'<p>You shattered all 60 cores. Beyond awaits, or ascend and forge a stronger rig.</p>':'')+
+ (a.won&&a.l===120?'<p>You shattered all 120 cores. Beyond awaits, or ascend and forge a stronger rig.</p>':'')+
  button('close',a.won?'Mine '+title(s.cube.l):'Mine again','major')+'<div class="destinations">'+button('forge',pickArt().svg+'Forge','major secondary')+button('work','Workshop','major secondary')+'</div>';
 }
 function sheetContent(){
  switch(page){
+  case 'refund':return '<p>Return all mastery runes to your balance? Your buildings and pact stay in place.</p>'+button('respec','Refund ranks','major')+button('guild','Keep skills','major secondary');
+  case 'guild':return guildPage();
   case 'forge':return forgePage();
-  case 'relic':return '<p>Keep one bonus for every remaining run on '+title(s.cube.l)+'.</p>'+offers().map(i=>{const [name,k,d]=relics[i];return row(k,name,d,button('choose-'+i,'Take','cost'))}).join('');
+  case 'relic':return '<p>Add a bonus for every remaining run on '+title(s.cube.l)+'. '+relics.filter((v,i)=>hasRelic(i)).map(v=>v[0]+' active. ').join('')+'</p>'+offers().map(i=>{const [name,k,d]=relics[i];return row(k,name,d,button('choose-'+i,'Take','cost'))}).join('');
   case 'work':return stats([['Power',fmt(power())],['Swings / s',(1/interval()).toFixed(1)],['Critical',Math.round(crit()*100)+'%']])+workshop();
   case 'chips':return chipPage();
   case 'map':return atlasPage();
@@ -133,25 +142,25 @@ function sheetContent(){
   case 'confirm':return '<p>Restart at cube 1 and exchange all coins and workshop upgrades for '+prestige()+' permanent seeds? This cannot be undone.</p>'+button('ascend','Ascend now','major')+button('rise','Keep mining','major secondary');
   case 'report':return report();
   case 'settings':return button('sound','Sound effects • '+(s.sound?'On':'Off'),'major secondary')+button('motion','Reduced motion • '+(s.reduced?'On':'Off'),'major secondary')+button('resetView','Center view','major secondary')+button('help','How to play','major secondary')+'<p>'+(storageError?'Saving unavailable.':'Saved automatically on this device.')+' Add Corebreak to your home screen to play offline after the first load.</p>';
-  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Drag to turn around the center. Tap Rotate for a safe way to inspect the cube without mining. Turn it upside down for deposits on the bottom. Pinch, scroll or use + and − to zoom. Tap the percentage to reset. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Use coins in the Workshop or hire helpers in the village.</p><h3>Forge</h3><p>Mine basalt for your first stone pick. Earn XP by breaking blocks. Spend it on enchantment books and bind them to the pick. The Forge also lets you craft special TNT and recruit villagers. Your whole Forge stays with you when you ascend.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
+  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Drag to turn around the center. Tap Rotate for a safe way to inspect the cube without mining. Turn it upside down for deposits on the bottom. Pinch, scroll or use + and − to zoom. Tap the percentage to reset. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Use coins in the Workshop or hire helpers in the village.</p><h3>Scan and explore</h3><p>Tap Scan to face a buried runestone, then hold the mint target. Spend runes in the Guild. Pick a pact before starting a new cube for bonus runes. Build village facilities with the materials you find.</p><p>Rock gets harder as you dig deeper. From cube 4, earn a relic at 35% progress. From cube 12, get another at 70%. These stack with the chest bonus. Clear cube 6 to unlock a free pulse every few dozen swings. The Guild’s Pulse tab lets you customize it with sigils starting after cube 24.</p><h3>Forge</h3><p>Mine basalt for your first stone pick. Earn XP by breaking blocks. Spend it on enchantment books and bind them to the pick. The Forge also lets you craft special TNT and recruit villagers. Your whole Forge stays with you when you ascend.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
  }
 }
 function show(id,keep=false){
  stop();tool=-1;page=id;hud();
- const names={forge:'Forge',relic:'Relic found!',work:'Workshop',chips:'Chips',map:'World atlas',journal:'Journal',rise:'Ascension',confirm:'Ascend?',help:'How to play',settings:'Settings',report:summary?.won?'Core shattered!':summary?.energy?'Run banked':'Out of energy'};
+ const names={guild:'Mining Guild',refund:'Reset mastery?',forge:'Forge',relic:'Relic found!',work:'Workshop',chips:'Chips',map:'World atlas',journal:'Journal',rise:'Ascension',confirm:'Ascend?',help:'How to play',settings:'Settings',report:summary?.won?'Core shattered!':summary?.energy?'Run banked':'Out of energy'};
  const pos=keep?$('sheet').querySelector('article')?.scrollTop:0;
- $('sheet').innerHTML='<div class="head"><h2>'+names[id]+'</h2>'+(id==='relic'?'':button('close','×','close'))+'</div>'+(['work','chips'].includes(id)?'<div class="wallet">'+money()+'</div>':'')+(id==='forge'?'<div class="resources">'+cash(s.coins)+'<b>'+fmt(s.forge.xp)+' XP</b></div><div class="tabs forgeTabs">'+forgeTabs.map((name,i)=>button('bench-'+i,name,i===forgeTab?'selected':'')).join('')+'</div>':'')+'<article>'+sheetContent()+'</article>';
+ $('sheet').innerHTML='<div class="head"><h2>'+names[id]+'</h2>'+(id==='relic'?'':button('close','×','close'))+'</div>'+(['work','chips'].includes(id)?'<div class="wallet">'+money()+'</div>':'')+(id==='forge'?'<div class="resources">'+cash(s.coins)+'<b>'+fmt(s.forge.xp)+' XP</b></div><div class="tabs forgeTabs">'+forgeTabs.map((name,i)=>button('bench-'+i,name,i===forgeTab?'selected':'')).join('')+'</div>':'')+(id==='guild'?guildHeader():'')+'<article>'+sheetContent()+'</article>';
  if(!modal.open)modal.showModal();
  $('sheet').querySelector('article').scrollTop=pos||0;
 }
 function closeSheet(){if(s.cube.pending)return;modal.close();page='';hud()}
 function stop(){pointer=null;hover=-1;droneTimer=0;fingers.clear();pinch=null;turning=null}
 function magnify(value){
- zoom=clamp(value,.7,2.5);dirty=true;
+ zoom=clamp(value,.7,Math.max(2.5,side(s.cube)/8));dirty=true;
  replace('amount',Math.round(zoom*100)+'%');
 }
 function defaultView(){
- stop();orbitOnly=false;magnify(1);s.angle=.68;s.pitch=.55;
+ stop();scanIndex=-1;orbitOnly=false;magnify(1);s.angle=.68;s.pitch=.55;
 }
 function stepTurn(step){
  const goal=(turning?.goal??s.angle)+step;
@@ -172,16 +181,20 @@ function changeWorld(){defaultView();dirty=true;flakes=[];popups=[];rays=[];save
 function action(id){
  const [op,j]=id.split('-'),i=Number(j);
  switch(op){
+  case 'scan':return scan();
+  case 'map':mapChapter=Math.min(3,Math.floor((s.cube.l-1)/30));return show('map');
+  case 'chapter':mapChapter=i;return show('map');
+  case 'guild':case 'gTab':case 'branch':case 'talent':case 'etch':case 'bind':case 'build':case 'pact':case 'refund':case 'respec':return guildAction(op,i);
   case 'forge':forgeTab=0;return show('forge');
   case 'bench':forgeTab=i;return show('forge');
-  case 'enchant':case 'reforge':case 'hire':case 'bunk':case 'assign':case 'unbind':case 'pack':case 'load':{
+  case 'enchant':case 'reforge':case 'hire':case 'bunk':case 'assign':case 'unbind':case 'pack':case 'bundle':case 'load':{
    const msg=forgeActions(op,i);
    save();show('forge',op!=='reforge');
    if(msg){play(true);toast(msg)}
    return;
   }
   case 'choose':if(choose(i)){
-   play(true);save();closeSheet();
+   play(true);save();if(s.cube.pending)return show('relic');closeSheet();
    if(s.run&&s.run.energy<=0)endRun(false);else toast(relics[i][0]+' active');
   }return;
   case 'close':return closeSheet();
@@ -226,11 +239,19 @@ function strike(x,y,assist=false,drone=-1){
    if(s.cube.cells[candidate]){i=candidate;break}
   }
   if(i==null)return false;
- }else i=pick(x,y,assist);
+ }else{
+  if(scanIndex>=0&&!s.cube.core){
+   const [dx,dy]=beaconOffset();
+   if(Math.hypot(cx+dx-x,cy+dy-y)<22){x=cx+dx;y=cy+dy}
+  }
+  i=pick(x,y,assist);
+ }
  if(i<0)return false;
  const weak=s.cube.core&&boss(s.cube.l)&&target&&Math.hypot(x-target.x,y-target.y)<target.w*1.35;
  const result=mine(i,how,Math.random,weak);if(!result)return false;
  if(weak&&how<0)popups.push({x,y:y-25,text:'3×',col:'#8effff',d:.54});
+ if(result.runes)toast('+'+result.runes+' Guild rune'+(result.runes>1?'s':''));
+ if(result.pulse)popups.push({x,y:y-46,text:'TITAN PULSE',col:'#ffe480',d:.9});
  miningEffects(result,x,y,how);
  particles(result,x,y,how);
  if(drone<0){
@@ -322,7 +343,7 @@ function tick(now){
  if(pointer?.mode==='dig'){
   if(s.run)s.run.boost=Math.max(0,s.run.boost-dt);
   if(now>=next)strike(pointer.x,pointer.y,true);
-  if(s.run&&pointer&&U(16)&&(droneTimer+=dt)>=1.35/((1+.2*U(17))*(1+.35*C(4)))){
+  if(s.run&&pointer&&U(16)&&s.cube.pact!==3&&(droneTimer+=dt)>=1.35/((1+.2*U(17))*(1+.35*C(4)))){
    droneTimer=0;
    for(let j=0;j<U(16)&&pointer&&s.run;j++){
     strike(...dronePos(s.reduced?1:t,j),false,j);

@@ -63,7 +63,11 @@ function texture(type,top,light,variant,grass){
  }
  if(!soil&&type!=='rock'){
   const col=O[type][3];
-  if(type==='relic'){
+  if(type==='rune'){
+   box(1,1,14,14,'10526a');box(2,2,12,12,'18253e');
+   for(let j=0;j<=4;j++)for(const a of [-1,1])for(const d of [-1,1])box(7+a*j,7+d*(4-j),2,2,col,1.22);
+   box(7,6,2,4,'edfff9',1.4);
+  }else if(type==='relic'){
    box(1,2,14,12,'402336');box(2,3,12,10,'ffb424',1.3);box(3,4,10,8,'b2692c');
    box(4,4,2,8,'ffcb54');box(10,4,2,8,'ffcb54');box(1,7,14,2,'4b2737');box(7,7,2,4,'fff4b5',1.4);
   }else if(['cell','powder','vault','void'].includes(type)){
@@ -108,12 +112,12 @@ function crystal(t){
 function particles(b,x,y,tool){
  if(!s.reduced){
   for(const [i,k] of b.broken.slice(0,18)){
-   const f=faces.find(q=>q.i===i);
+   const f=faceById[i];
    for(let j=0;j<6;j++)flakes.push({x:f?.x??x,y:f?.y??y,color:tint(O[k][3],.72+Math.random()*.68),vx:Math.random()*280-140,vy:-Math.random()*230,d:.45+Math.random()*.25,w:3+Math.random()*5});
   }
   if(tool>=0||b.broken.length>5)shake=tool===3?0:5;
   if(tool>0)for(const i of b.hits.slice(0,20)){
-   const f=faces.find(q=>q.i===i);if(f)rays.push({x,y,X:f.x,Y:f.y,d:.16});
+   const f=faceById[i];if(f)rays.push({x,y,X:f.x,Y:f.y,d:.16});
   }
  }
  let msg=b.critical?'CRIT!  ':'';
@@ -129,16 +133,16 @@ function render(t,dt){
  if(shake>0){g.translate(shake*(Math.random()-.5),shake*(Math.random()-.5));shake=Math.max(0,shake-40*dt)}
  if(s.cube.core)crystal(t);
  else{
-  paintTerrain();
+  paintTerrain();drawBeacon(t);
   let glints=0;
   for(const {i,k,x,y} of faces){
    if(glints===5)break;
-   if(k!=='gold'&&k!=='gem'&&k!=='relic')continue;
+   if(k!=='gold'&&k!=='gem'&&k!=='relic'&&k!=='rune')continue;
    const b=Math.sin(t*2+i*7);
    if(b>.965&&rayPick(x,y)===i){glints++;sparkle(x,y,'#fffde1',unit*(b-.965)*4)}
   }
  }
- for(let j=0;j<U(16);j++){const [x,y]=dronePos(t,j);g.fillStyle='#222040';g.fillRect(x-11,y-6,22,12);g.fillStyle='#ffda56';g.fillRect(x-7,y-10,14,6);g.fillStyle='#8ef7ff';g.fillRect(x-6,y-2,12,4);g.fillRect(x-9,y+7,4,4);g.fillRect(x+5,y+7,4,4)}
+ for(let j=0;j<U(16)&&s.cube.pact!==3;j++){const [x,y]=dronePos(t,j);g.fillStyle='#222040';g.fillRect(x-11,y-6,22,12);g.fillStyle='#ffda56';g.fillRect(x-7,y-10,14,6);g.fillStyle='#8ef7ff';g.fillRect(x-6,y-2,12,4);g.fillRect(x-9,y+7,4,4);g.fillRect(x+5,y+7,4,4)}
  paintEquipment(t);
  rays=rays.filter(a=>(a.d-=dt)>0);for(const a of rays){g.beginPath();g.moveTo(a.x,a.y);g.lineTo(a.X,a.Y);g.strokeStyle='#70fffd';g.lineWidth=3;g.stroke()}
  flakes=flakes.filter(a=>(a.d-=dt)>0);for(const a of flakes){a.vy+=620*dt;a.x+=a.vx*dt;a.y+=a.vy*dt;g.fillStyle=a.color;g.fillRect(a.x,a.y,a.w,a.w)}

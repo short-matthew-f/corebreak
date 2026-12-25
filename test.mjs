@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const source=['craft.js','mine.js'].map(p=>readFileSync(new URL(p,import.meta.url),'utf8')).join('\n');
+const source=['craft.js','depth.js','mine.js'].map(p=>readFileSync(new URL(p,import.meta.url),'utf8')).join('\n');
 new Function('assert',source+'\n'+campaign.toString()+'\n('+tests.toString()+')(assert)')(assert);
 function tests(assert){
  const random=rnd(834);
- for(let l=1;l<=100;l++){
+ for(let l=1;l<=144;l++){
   const b=makeCube(l,0),n=size(l);
   assert.equal(b.cells.length,n**3);
   assert.ok(b.goal>0&&b.goal<n**3);
@@ -14,6 +14,7 @@ function tests(assert){
   assert.equal(typeof title(l),'string');
   assert.deepEqual(b,makeCube(l,0));
  }
+ s.cube=makeCube(1,0,7);
  assert.equal(mine(idx(3,3,3,7)),null);
  assert.equal(mine(0,1),null);
  assert.equal(s.run,null);
@@ -45,14 +46,14 @@ function tests(assert){
  s=newGame();
  const {swings,choices}=campaign(assert,random,false);
  assert.ok(s.runs>60&&choices>0);
- assert.ok(s.chip.every(Boolean));assert.equal(socketCount(),4);assert.ok(toggleChip(s.chip.findIndex((_,i)=>!C(i))));assert.equal(s.slots.length,4);
+ assert.ok(s.chip.slice(0,10).every(Boolean));assert.equal(socketCount(),4);if(s.slots.length===4)assert.ok(toggleChip(s.slots[0]));assert.ok(toggleChip(s.chip.findIndex((_,i)=>!C(i))));assert.equal(s.slots.length,4);
  assert.equal(s.cube.l,61);
  console.log('Campaign cleared in',s.runs,'runs with',swings,'swings and',choices,'relics.');
  // Replay preserves a partially excavated frontier, even across save and restore.
  mine(0,-1,random);finishRun();const original=JSON.stringify(s.cube);
  assert.ok(replayCube(1));assert.equal(ascend(),false);
  s=JSON.parse(JSON.stringify(s));expose();
- assert.ok(mine(171,-1,random).won);finishRun(true);
+ assert.ok(mine(coreIndex(s.cube),-1,random).won);finishRun(true);
  assert.equal(JSON.stringify(s.cube),original);
  assert.equal(s.high,60);assert.equal(prestige(),7);
  const chip=s.chip.slice(),stars=s.stars.slice(),shards=s.shards;
@@ -77,14 +78,14 @@ function mocks(){
  `;
 }
 function geometryTests(assert){
- assert.deepEqual([1,2,3,5,60,88].map(size),[7,8,9,10,21,24]);
+ assert.deepEqual([1,2,3,5,60,88].map(size),[9,10,12,14,32,36]);
  // Load the old grid with a new level number. The original side, cell IDs and damage must survive.
- const b=makeCube(1,0);
+ const b=makeCube(1,0,7);
  b.l=10;s.cube=b;
  mine(0,-1,()=>.9);
  assert.equal(side(s.cube),7);assert.ok(s.cube.damage[0]);
  expose();assert.equal(s.cube.cells[171],'core');
- s=newGame();
+ s=newGame();s.cube=makeCube(1,0,7);
  for(const [angle,pitch,expected] of [
   [0,0,[3,3,6]],[Math.PI,0,[3,3,0]],[Math.PI/2,0,[6,3,3]],
   [-Math.PI/2,0,[0,3,3]],[0,Math.PI/2,[3,6,3]],[0,-Math.PI/2,[3,0,3]]
@@ -117,7 +118,24 @@ function geometryTests(assert){
  }
  expose();rebuild();assert.equal(pick(cx,cy),coreIndex(s.cube));
  assert.ok(Number.isInteger(coreIndex(s.cube)));
- console.log('Passed legacy grid, pivot, six-face targeting, tunnel, incremental mesh and even core checks.');
+ // Follow a scanner beam block by block, including exact edge and corner ties.
+ for(const level of [1,3,6,12,24,60,120,144]){
+  s.cube=makeCube(level,0);
+  const n=side(s.cube);
+  for(const i of s.cube.stones){
+   const [x,y,z]=coords(i,n).map(q=>q-(n-1)/2);
+   s.angle=Math.atan2(x,z);s.pitch=Math.atan2(y,Math.hypot(x,z));rebuild();
+   let target;
+   for(let j=0;j<3*n;j++){
+    target=rayPick(cx,cy);
+    assert.ok(target>=0&&surface(target),'Sealed target on cube '+level);
+    if(target===i)break;
+    s.cube.cells[target]=null;
+   }
+   assert.equal(target,i);
+  }
+ }
+ console.log('Passed legacy grid, pivot, six-face targeting, scanner tunnels, incremental mesh and even core checks.');
 }
 
 new Function('assert',source+'\n'+campaign.toString()+'\n('+forgeTests.toString()+')(assert)')(assert);
@@ -139,26 +157,26 @@ function forgeTests(assert){
  const report=finishRun();assert.equal(report.loot.stone,6);
  assert.equal(enchant(0),false);
  const f=s.forge;
- f.xp=1e6;
+ f.xp=1e8;
  const speed=interval();assert.ok(enchant(0));assert.ok(interval()<speed);
  assert.ok(enchant(1));assert.equal(E(1),0);assert.equal(attune(1),false);
  assert.ok(attune(0));assert.ok(attune(1));assert.equal(interval(),speed);
  const coins=s.coins;
  mine(6,-1,()=>.05);assert.equal(s.coins-coins,4);assert.equal(f.bag.stone,2);
  finishRun();
- s.high=s.cleared=60;s.coins=1e7;
- for(const k in f.bag)f.bag[k]=99999;
+ s.high=s.cleared=120;s.coins=1e7;
+ for(const k in f.bag)f.bag[k]=1e9;
  for(let i=1;i<picks.length-1;i++)assert.ok(reforge());
- assert.equal(reforge(),false);assert.equal(slotsFor(f.tier),4);assert.equal(E(1),1);
+ assert.equal(reforge(),false);assert.equal(slotsFor(f.tier),6);assert.equal(E(1),1);
  for(let i=0;i<enchantments.length;i++){
   while(f.runes[i]<5)assert.ok(enchant(i));
   assert.equal(enchant(i),false);
  }
- assert.equal(f.bound.length,4);
+ assert.equal(f.bound.length,6);
  // Test each charge's geometry on a homogeneous cube.
  const amounts=[];
  for(let t=0;t<4;t++){
-  s.cube=makeCube(1,0);s.cube.cells.fill('rock');
+  s.cube=makeCube(1,0,7);s.cube.cells.fill('rock');
   if(t){assert.ok(packTNT(t));assert.equal(f.loaded,t)}
   const i=idx(3,3,6,7);
   assert.equal(mine(idx(3,3,3,7),0),null);
@@ -186,26 +204,24 @@ function forgeTests(assert){
  // The full progression is attainable using ordinary block drops and earnings.
  s=newGame();
  campaign(assert,random,true);
- assert.equal(s.forge.tier,9);assert.equal(s.forge.beds,3);assert.ok(s.forge.crew.every(Boolean));
+ assert.equal(s.forge.tier,15);assert.equal(s.forge.beds,3);assert.ok(s.forge.crew.every(Boolean));
  console.log('Forge campaign cleared in',s.runs,'runs with all pick materials and villagers.');
 }
 
 function campaign(assert,random,craft){
  const order=[0,1,6,18,2,14,13,16,9,7,15,12,5,3,19,20,17,22,10,4,21,11,8,23];
  let swings=0,choices=0;
- for(let l=1;l<=60;l++){
+ for(let l=1;l<=(craft?120:60);l++){
   let trips=0;
   while(s.cleared<l){
-   assert.ok(++trips<=30,'Unreachable cube '+l);
+   assert.ok(++trips<=50,'Unreachable cube '+l);
    const run=startRun();let won=false;
-   for(let t=0;t<500&&run.energy;t++){
-    const cells=s.cube.cells;
-    let i=s.cube.core?coreIndex(s.cube):Math.floor(random()*cells.length);
-    for(let j=0;!surface(i);j++){assert.ok(j<cells.length);i=(i+1)%cells.length}
+   for(let t=0;t<1000&&run.energy;t++){
+    const list=onSurface(),i=list[Math.floor(random()*list.length)];
     const tool=run.energy>=toolCost[0]&&run.tools[0]&&!s.cube.core?0:-1;
     const result=mine(i,tool,random);
     assert.ok(result);assert.ok(run.energy>=0&&run.energy<=capacity());
-    if(s.cube.pending){
+    while(s.cube.pending){
      assert.ok(!choose(-1));assert.ok(choose(offers()[0]));choices++;
     }
     if(result.won){won=true;break}
@@ -216,9 +232,11 @@ function campaign(assert,random,craft){
    for(let i=0;i<chips.length;i++)learn(i);
    if(craft){
     while(reforge()){}
-    for(const i of [1,3,0,6,7,2,4,5])enchant(i);
+    for(const i of [1,3,0,6,7,2,4,5,8,9,10,11])enchant(i);
     for(const i of [0,2,4,1,3])if(hireCost(i)<s.coins*.25)hire(i);
     buildBunk();packTNT(1);
+    for(let i=0;i<structures.length;i++)construct(i);
+    for(const i of [0,1,2,3,4,5,10,11,6,7,8,9,12,13,14])buySkill(i);
     assert.ok(Object.values(s.forge.bag).every(n=>Number.isInteger(n)&&n>=0));
    }
    for(let i=0;i<100;i++){
@@ -230,4 +248,66 @@ function campaign(assert,random,craft){
   }
  }
  return {swings,choices};
+}
+
+new Function('assert',source+'\n('+depthTests.toString()+')(assert)')(assert);
+function depthTests(assert){
+ assert.equal(CAMPAIGN,120);assert.equal(size(120)**3,64000);assert.equal(size(144)**3,85184);
+ // Migrate a partially damaged grid and inventory using the pre-Guild layout.
+ s.cube=makeCube(8,0,11);delete s.cube.layers;delete s.cube.stones;mine(0,-1,()=>.9);delete s.guild;
+ s.forge.stock.length=4;s.forge.runes.length=8;s.stars.length=60;s.chip.length=10;
+ delete s.forge.bag.plasma;
+ const damage=s.cube.damage[0];restoreDepth(s);
+ assert.equal(s.cube.damage[0],damage);assert.equal(s.stars.length,120);
+ assert.equal(s.forge.bag.plasma,0);assert.equal(s.forge.stock.length,6);
+ assert.equal(s.chip.length,16);assert.equal(s.forge.runes.length,12);
+ s=newGame();s.high=s.cleared=144;s.cube=makeCube(145,0);
+ assert.ok(replayCube(120));mine(0);assert.equal(takePact(2),false);
+ const data=packSave(s);assert.ok(data.length<180000);
+ assert.deepEqual(unpackSave(JSON.parse(data)),s);
+ s=newGame();s.cleared=s.high=119;s.cube=makeCube(120,0);
+ assert.equal(unbroken(s.cube).length,8);assert.equal(socketCount(),6);
+ const normal=capacity(),health=hp(0);
+ assert.ok(takePact(1));assert.ok(hp(0)>health);
+ assert.ok(takePact(2));assert.ok(capacity()<normal);
+ assert.ok(takePact(3));assert.deepEqual(toolMax(),[0,0,0]);
+ assert.equal(mine(0,3),null);assert.ok(mine(0));assert.equal(takePact(0),false);
+ finishRun();assert.equal(takePact(1),false);
+ expose();s.up[0]=100;s.cube.damage[coreIndex(s.cube)]=hp(coreIndex(s.cube))-1;
+ assert.ok(mine(coreIndex(s.cube)).won);assert.equal(finishRun(true).runes,6);
+ assert.equal(s.guild.pacts,1);
+ const g=s.guild;g.runes=1000;
+ assert.equal(buySkill(1),false);
+ for(let i=0;i<talents.length;i++){
+  for(let j=0;j<5;j++)assert.ok(buySkill(i));
+  assert.equal(buySkill(i),false);
+ }
+ assert.ok(respec());assert.equal(g.runes,1000);
+ for(const k in s.forge.bag)s.forge.bag[k]=1e8;
+ for(let i=0;i<structures.length;i++){
+  for(let j=0;j<5;j++)assert.ok(construct(i));
+  assert.equal(construct(i),false);
+ }
+ assert.ok(packTNT(5,5));assert.equal(packTNT(5,-1),false);
+ for(let i=0;i<sigils.length;i++){
+  for(let j=0;j<5;j++)assert.ok(etch(i));
+  assert.equal(etch(i),false);
+  s.cube=makeCube(120,0);s.cube.charge=pulsePeriod()-1;
+  const out=mine(0,-1,rnd(i));assert.ok(out.pulse);assert.ok(out.broken.length>=125);
+  if(i===1)assert.ok(out.runes&&s.run.loot.dust>=25);
+  assert.equal(respec(),false);assert.equal(bindSigil(0),false);
+  while(s.cube.pending)choose(offers()[0]);finishRun();
+ }
+ assert.equal(pulsePeriod(),11);
+ // Cross two layer thresholds and smash a chest at once.
+ s.cube=makeCube(12,0);s.cube.goal=1;
+ const out=mine(s.cube.cells.indexOf('relic'));
+ assert.ok(out.opened);assert.equal(s.cube.pending,3);
+ const taken=new Set();
+ while(s.cube.pending){
+  const i=offers()[0];assert.ok(choose(i));taken.add(i);assert.ok(hasRelic(i));
+ }
+ assert.equal(taken.size,3);finishRun();
+ const old=JSON.stringify(g);assert.ok(ascend());assert.equal(JSON.stringify(s.guild),old);
+ console.log('Passed migration, compact saves, pacts, stacked relics, skill refunds, buildings and pulse sigils.');
 }

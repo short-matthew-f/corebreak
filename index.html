@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101521">
-<meta name="description" content="Mine floating voxel worlds, build a rig and shatter the cores of 60 islands.">
+<meta name="description" content="Mine floating voxel worlds, build a rig and shatter the cores of 120 islands.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Corebreak">
@@ -28,6 +28,7 @@
   <canvas id="sky"></canvas>
   <div id="mission"></div>
   <div id="scene"><canvas id="terrain" aria-hidden="true"></canvas><canvas id="field" aria-label="Mining cube. Hold to mine. Drag to rotate. Pinch to zoom." tabindex="0"></canvas>
+  <button class="survey" id="scan" data-act="scan"></button><span id="pulse"></span><button class="survey" id="guild" data-act="guild"></button>
   <button class="turn" data-act="left" aria-label="Rotate left">‹</button><button class="turn" data-act="right" aria-label="Rotate right">›</button>
   </div>
   <div id="controls">
@@ -44,11 +45,13 @@
 <dialog id="modal"><div id="sheet"></div></dialog>
 <div id="toast" role="status"></div>
 <script src="craft.js"></script>
+<script src="depth.js"></script>
 <script src="mine.js"></script>
 <script src="art.js"></script>
 <script src="scene.js"></script>
 <script src="voxel.js"></script>
 <script src="forge.js"></script>
+<script src="guild.js"></script>
 <script src="game.js"></script>
 <script src="updates.js"></script>
 </body>

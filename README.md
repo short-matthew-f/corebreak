@@ -10,25 +10,45 @@ Excavate floating voxel islands and shatter their cores. The dig and all partial
 - Drag horizontally to spin the cube around its center or vertically to turn it upside down. Tap **Rotate** to inspect it without mining. Tap again to return to the pick.
 - Pinch, scroll or tap **+** and **−** to zoom. Tap the percentage to reset the view. The side arrows rotate by 45°. With the field focused, the arrow keys rotate and Space mines at the center.
 - Select a charged tool, then tap a block. TNT costs five energy, lasers and arcs cost three. Voltstone recharges the battery up to a per-run limit.
-- Watch for golden relic chests starting on cube 3. Pick one of three bonuses for the remainder of that dig.
+- Watch for golden relic chests starting on cube 3. Choose one of three bonuses for the rest of that dig. Pink marks on the progress bar give extra choices at 35% from cube 4 and 70% from cube 12. The bonuses stack.
 - Every sixth world is a Titan. Aim at the moving star on its core for triple pick damage.
 
 ## Forge
 
 Open **Forge** beside TNT or from the Workshop. Break six basalt blocks to turn the Oak pick into a Stone pick. The material pouch lists sources for each ingredient. The hotbar shows a green dot when you can reforge.
 
-- Work through ten materials from Oak to Voidglass. Reforging replaces the base multiplier and retains the earlier perks.
-- Spend mining XP on eight enchantments with five ranks each. Bind and swap books for free. Copper, Diamond and Moonsteel each add a slot, up to four. Try Vein call with Fortune for materials, or Echo with Fireburst for clearing.
-- Basic TNT refills each run. Craft Tunnel, Cluster or Quake TNT using powder and other materials. Each special blast uses one crafted item and one run charge. The hotbar reverts to regular TNT when the loaded stack runs out.
+- Work through 16 materials from Oak to Worldheart. Reforging replaces the base multiplier and retains the earlier perks.
+- Spend mining XP on 12 enchantments with five ranks each. Bind and swap books for free. Copper, Diamond, Moonsteel, Skybronze and Aurora each add a slot, up to six. Try Vein call with Fortune for materials, or Echo with Fireburst for clearing.
+- Basic TNT refills each run. Craft Tunnel, Cluster, Quake, Comet or Eclipse TNT in batches of one or five using powder and other materials. Each special blast uses one crafted item and one run charge. The hotbar reverts to regular TNT when the loaded stack runs out.
 - Hire and train five villagers. Pip mines, Bea packs meals, Orin blasts, Fern increases XP and Lumi hunts ore. Build bunks for up to three active villagers. Swap the crew between runs.
 
-Your Forge, inventory, enchantments and villagers survive ascension. Existing saves keep their progress and start collecting the new materials and XP from the first dig after updating.
+Your Forge, inventory, enchantments and villagers survive ascension. Collect Aether in regions 11–14, Plasma in regions 15–17 and Radiance in regions 18–20.
+
+## Mining Guild
+
+**Scan** turns the nearest face toward a buried runestone. Hold the mint target to tunnel through to it. A broken stone pays one rune and causes a blast. Titan clears outside replays give two more runes. The remaining stones disappear when the core opens.
+
+- Spend runes on the Excavator, Prospector or Warden path. Each has five skills with five ranks. Invest two ranks to open the next skill, then meet its cube requirement. Refunding mastery between runs returns all skill costs.
+- Build seven village facilities with spare materials. Each takes five ranks to complete.
+- Take a pact before the first swing of a new cube after clearing cube 1. Earn two bonus runes for Hard rock, three for Short shift, or four for Hand tools. Abandon a pact between runs to drop the modifier and its reward.
+- Clear the first Titan on cube 6 to charge a pulse with pick swings. Its blast grows from 5³ to 7³ on cube 60 and 9³ on cube 108. On cores it deals at least 10% of total health. Charge survives battery swaps.
+- Unlock Fault line, Treasure hunt, Meteor shower and Aftershock on cubes 24, 42, 66 and 90. Etch these pulse sigils with runes and switch between them freely at camp. Sigil ranks are permanent and separate from mastery refunds.
 
 ## Progression
 
-New islands grow from 7 × 7 × 7 on the first dig to 8 × 8 × 8 and 9 × 9 × 9 on the next two. The largest campaign cube has 21 blocks per edge. Beyond reaches 24 per edge. Digs saved before this update keep their original size and excavation progress.
+The atlas spans 120 campaign worlds, 20 regions and 360 stars. Rock gets tougher inside each cube. Existing digs and parked replays keep their original size, damage and rock strength. New digs follow this growth schedule.
 
-There are 60 campaign worlds in 10 regions, followed by repeating regions with difficulty scaling through cube 100. There are 24 workshop upgrades, 10 five-rank chips, 12 badges, rotating contracts and 5 permanent upgrades. The atlas parks your active dig during replays. Optional ascension becomes available after 12 clears.
+| Cube | Edge | Blocks |
+| --- | ---: | ---: |
+| 1 | 9 | 729 |
+| 6 | 15 | 3,375 |
+| 12 | 20 | 8,000 |
+| 24 | 24 | 13,824 |
+| 60 | 32 | 32,768 |
+| 120 | 40 | 64,000 |
+| 144 | 44 | 85,184 |
+
+Beyond repeats regions with difficulty scaling through cube 160. There are 24 workshop upgrades, 16 five-rank chips with up to six sockets, 20 badges, rotating contracts and five permanent seed upgrades. The atlas parks your active dig during replays. Optional ascension becomes available after 12 clears. Guild progress and the pulse survive ascension.
 
 Add the game to your home screen to play offline after the initial load. A pending release reloads automatically between runs when no dialog or gesture is active.
 
@@ -36,7 +56,7 @@ Add the game to your home screen to play offline after the initial load. A pendi
 
 No package installation is needed. Serve this folder over local HTTP for development. Run the following with a recent Node.js installation.
 
-- `node test.mjs` checks targeting on all six faces, compares incremental mesh edits to a full rebuild, tests older grids and plays through all 60 campaign levels with and without the Forge.
+- `node test.mjs` checks targeting on all six faces, compares incremental mesh edits to a full rebuild, tests older grids, compact saves, pacts, buildings, mastery and sigils, then simulates 60 levels using the workshop and all 120 with the Forge and Guild.
 - `node pack.mjs` writes a standalone offline HTML file in the parent directory.
 - `node pack.mjs --pages` writes a versioned service worker and installable game into `_site/`.
 
