@@ -27,8 +27,13 @@
  <section id="play">
   <canvas id="sky"></canvas>
   <div id="mission"></div>
-  <div id="scene"><canvas id="field" aria-label="Mining cube. Hold to mine. Swipe to turn." tabindex="0"></canvas>
+  <div id="scene"><canvas id="terrain" aria-hidden="true"></canvas><canvas id="field" aria-label="Mining cube. Hold to mine. Drag to rotate. Pinch to zoom." tabindex="0"></canvas>
   <button class="turn" data-act="left" aria-label="Rotate left">‹</button><button class="turn" data-act="right" aria-label="Rotate right">›</button>
+  </div>
+  <div id="controls">
+   <button id="orbit" data-act="orbit" aria-pressed="false" title="Toggle rotation only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9c3-7 14-7 16 2M20 5v6h-6M20 15c-3 7-14 7-16-2M4 19v-6h6"/></svg>Rotate</button>
+   <span id="dimensions"></span>
+   <div id="lens"><button data-act="out" aria-label="Zoom out">−</button><button data-act="center" id="amount" aria-label="Reset view">100%</button><button data-act="in" aria-label="Zoom in">+</button></div>
   </div>
   <div id="hint"></div>
   <div id="dock"><div id="energy"></div><div id="tools"></div></div>
@@ -41,6 +46,7 @@
 <script src="mine.js"></script>
 <script src="art.js"></script>
 <script src="scene.js"></script>
+<script src="voxel.js"></script>
 <script src="game.js"></script>
 <script src="updates.js"></script>
 </body>

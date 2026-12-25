@@ -120,7 +120,14 @@ const region=l=>Math.floor((l-1)/6)%10;
 const world=l=>regions[region(l)];
 const title=l=>l>60?'Beyond '+(l-60):world(l)[1].split('|')[(l-1)%6];
 const boss=l=>l%6===0;
-const size=l=>7+2*Math.min(4,Math.floor((l-1)/12));
+// Saved digs may predate the growth schedule. Their actual grid stays intact.
+const growth=[1,2,3,5,8,12,16,20,24,28,32,38,44,50,56,64,76,88];
+const size=l=>6+growth.filter(level=>l>=level).length;
+const side=b=>Math.round(Math.cbrt(b.cells.length));
+function coreIndex(b){
+ const n=side(b),m=Math.floor(n/2);
+ return idx(m,m,m,n);
+}
 const scaleOre=l=>1.065**(Math.min(l,100)-1);
 const idx=(x,y,z,n)=>x+n*(y+n*z);
 const coords=(i,n)=>[i%n,Math.floor(i/n)%n,Math.floor(i/(n*n))];
@@ -142,7 +149,7 @@ function faceNeighbors(i,n){
 }
 function makeCube(l,asc){
  const n=size(l),r=rnd(17029*l+asc*2543),k=region(l),form=(l-1)%6;
- const cells=[],mid=(n-1)/2;
+ const cells=[],mid=Math.floor(n/2);
  for(let i=0;i<n**3;i++){
   const [x,y,z]=coords(i,n);
   let type=y>=n-2?'turf':'rock';
@@ -248,7 +255,7 @@ function work(kind,count){
  }
 }
 function surface(i){
- const {cells,l}=s.cube,n=size(l);
+ const {cells}=s.cube,n=side(s.cube);
  return cells[i]&&(faceNeighbors(i,n).length<6||faceNeighbors(i,n).some(j=>!cells[j]));
 }
 function onSurface(){
@@ -256,13 +263,13 @@ function onSurface(){
  return a;
 }
 function expose(){
- const b=s.cube,n=size(b.l);
- b.cells.fill(null);b.damage={};b.cells[(n**3-1)/2]='core';b.core=1;
+ const b=s.cube;
+ b.cells.fill(null);b.damage={};b.cells[coreIndex(b)]='core';b.core=1;
 }
 // One action resolves a bounded queue of real voxel hits. Neighbor effects
 // never touch the core until the next action, even on a very large chain.
 function mine(i,tool=-1,random=Math.random,weak=false){
- const b=s.cube,n=size(b.l);
+ const b=s.cube,n=side(b);
  if(b.pending||!surface(i))return null;
  if(tool>=0&&tool!==3&&(!(s.run?.tools||toolMax())[tool]||(s.run?.energy??capacity())<toolCost[tool]))return null;
  const r=startRun(),drone=tool===3,manual=tool===-1;
@@ -371,7 +378,7 @@ function finishRun(won=false){
  s.runs++;s.run=null;
  const badgesWon=[];
  badges.forEach((a,i)=>{if(!s.badges.includes(i)&&a[3](s)){s.badges.push(i);s.shards+=5;s.found+=5;r.shards+=5;badgesWon.push(a[0])}});
- return {...r,l,stars,won,replay,badgesWon};
+ return {...r,l,width:side(b),stars,won,replay,badgesWon};
 }
 function replayCube(l){
  if(s.run||!Number.isInteger(l)||l<1||l>Math.min(60,s.cleared))return false;

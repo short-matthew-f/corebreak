@@ -52,7 +52,7 @@ function tests(assert){
    const run=startRun();let won=false;
    for(let t=0;t<500&&run.energy;t++){
     const cells=s.cube.cells;
-    let i=s.cube.core?(cells.length-1)/2:Math.floor(random()*cells.length);
+    let i=s.cube.core?coreIndex(s.cube):Math.floor(random()*cells.length);
     for(let j=0;!surface(i);j++){assert.ok(j<cells.length);i=(i+1)%cells.length}
     const tool=run.energy>=toolCost[0]&&run.tools[0]&&!s.cube.core?0:-1;
     const result=mine(i,tool,random);
@@ -91,4 +91,61 @@ function tests(assert){
  assert.deepEqual(s.chip,chip);assert.deepEqual(s.stars,stars);assert.equal(s.shards,shards);
  assert.ok(invest(0));assert.equal(s.seeds,6);assert.ok(power()>11);
  console.log('Passed world, energy, chain, tool, shop, replay and ascension checks.');
+}
+
+// Exercise the projection and mesh builder without requiring a graphics driver.
+const voxel=readFileSync(new URL('./voxel.js',import.meta.url),'utf8');
+new Function('assert',source+'\n'+mocks()+'\n'+voxel+'\n('+geometryTests.toString()+')(assert)')(assert);
+function mocks(){
+ return `
+ let W=390,H=430,cx,cy,unit,faces,dirty,skyLevel=1;
+ const $=()=>({getContext:()=>null,addEventListener(){}});
+ const canvas=()=>({getContext:()=>({fillRect(){},drawImage(){},beginPath(){},lineTo(){},moveTo(){},stroke(){}})});
+ const texture=(type,top,light,variant,grass)=>[type,top,variant,grass].join();
+ const tint=c=>c;
+ function landscape(){}
+ `;
+}
+function geometryTests(assert){
+ assert.deepEqual([1,2,3,5,60,88].map(size),[7,8,9,10,21,24]);
+ // Load the old grid with a new level number. The original side, cell IDs and damage must survive.
+ const b=makeCube(1,0);
+ b.l=10;s.cube=b;
+ mine(0,-1,()=>.9);
+ assert.equal(side(s.cube),7);assert.ok(s.cube.damage[0]);
+ expose();assert.equal(s.cube.cells[171],'core');
+ s=newGame();
+ for(const [angle,pitch,expected] of [
+  [0,0,[3,3,6]],[Math.PI,0,[3,3,0]],[Math.PI/2,0,[6,3,3]],
+  [-Math.PI/2,0,[0,3,3]],[0,Math.PI/2,[3,6,3]],[0,-Math.PI/2,[3,0,3]]
+ ]){
+  s.angle=angle;s.pitch=pitch;rebuild();
+  assert.deepEqual(project([0,0,0]),{x:cx,y:cy});
+  assert.equal(pick(cx,cy),idx(...expected,7));
+ }
+ s.angle=0;s.pitch=0;rebuild();
+ const first=pick(cx,cy);
+ s.cube.cells[first]=null;
+ invalidateBlocks({hits:[first],broken:[[first,'rock']]});
+ assert.equal(pick(cx,cy),first-49);
+ const random=rnd(953);
+ s.cube=makeCube(2,0);s.up[0]=4;
+ for(let i=0;i<100&&!s.cube.core;i++){
+  s.angle+=.39;s.pitch+=.19;rebuild();
+  const cell=pick(cx,cy,true);
+  const result=mine(cell,-1,random);
+  assert.ok(result);invalidateBlocks(result);rebuild();
+  if(!s.run.energy)finishRun();
+  if(s.cube.core)break;
+  const fresh=makeGeometry(s.cube);
+  const signatures=mesh=>mesh.quads.map((f,j)=>{
+   assert.equal(f.slot,j);
+   assert.equal(mesh.data[j*48+7],f.i);
+   return [f.i,f.j,f.sign,...f.p,f.du,f.dv,f.shade,f.ao].join();
+  }).sort();
+  assert.deepEqual(signatures(geometry),signatures(fresh));
+ }
+ expose();rebuild();assert.equal(pick(cx,cy),coreIndex(s.cube));
+ assert.ok(Number.isInteger(coreIndex(s.cube)));
+ console.log('Passed legacy grid, pivot, six-face targeting, tunnel, incremental mesh and even core checks.');
 }

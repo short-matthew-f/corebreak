@@ -3,7 +3,8 @@ let storageError=false;
 try{
  const raw=JSON.parse(localStorage.getItem(KEY));if(raw?.version===1&&raw.cube?.cells)s=raw;
 }catch{storageError=true}
-let deskKey;
+let deskKey,orbitOnly=false,turning=null,pinch=null;
+const fingers=new Map();
 let active=!!s.run,pointer=null,tool=-1,tab=0,page='',section=0,summary,noticeTimer,audioCtx,samples,next=0,droneTimer=0,saveTimer;
 function save(){
  clearTimeout(saveTimer);saveTimer=null;
@@ -60,12 +61,18 @@ function hud(){
  const b=s.cube,l=b.l,r=s.run,cap=capacity(),e=r?.energy??cap,charges=r?.tools||toolMax();
  if(tool>=0&&(!charges[tool]||e<toolCost[tool]))tool=-1;
  active=!!r;
+ $('controls').hidden=!!b.core;
+ $('scene').classList.toggle('core',!!b.core);
+ $('field').classList.toggle('orbit',orbitOnly&&!b.core);
+ $('orbit').setAttribute('aria-pressed',String(orbitOnly));
+ replace('dimensions',Array(3).fill(side(b)).join(' × '));
+ $('dimensions').title=fmt(b.cells.length)+' blocks';
  replace('wallet',money());
  replace('sound',icon(s.sound?'sound':'mute'));
  replace('mission',tag((s.park?'Replay':boss(l)?'Titan cube':'Cube')+' '+pad(l)+' &nbsp;•&nbsp; '+world(l)[0])+'<h1>'+title(l)+'</h1>'+
- (b.core?'<div class="objective">Break the core <b>'+fmt(hp((b.cells.length-1)/2)-(b.damage[(b.cells.length-1)/2]||0))+' HP</b></div>'+meter(hp((b.cells.length-1)/2)-(b.damage[(b.cells.length-1)/2]||0),hp((b.cells.length-1)/2)):
+ (b.core?'<div class="objective">Break the core <b>'+fmt(hp(coreIndex(b))-(b.damage[coreIndex(b)]||0))+' HP</b></div>'+meter(hp(coreIndex(b))-(b.damage[coreIndex(b)]||0),hp(coreIndex(b))):
  '<div class="objective">Uncover the core <b>'+b.mined+' / '+b.goal+'</b></div>'+meter(b.mined,b.goal)));
- replace('hint',tool>=0?toolList[tool][1]+' • '+toolCost[tool]+' energy • Tap a block to fire':b.core?(boss(l)?'Aim for the moving star • 3× damage':'Hold the crystal to shatter it'):r&&r.combo>=10?'Combo ×'+r.combo+' &nbsp; • &nbsp; +'+Math.round(Math.min(5,Math.floor(r.combo/10))*(8+U(9)*5))+'% power'+(r.boost>0?' • Overdrive':''):b.relic>=0?relics[b.relic][0]+' active • Swipe to rotate':l>=3&&!b.pending?'Find the gold chest • Swipe to rotate':'Hold to mine &nbsp; • &nbsp; Swipe to rotate');
+ replace('hint',orbitOnly&&!b.core?'Drag to rotate • Tap Rotate again to mine':tool>=0?toolList[tool][1]+' • '+toolCost[tool]+' energy • Tap a block to fire':b.core?(boss(l)?'Aim for the moving star • 3× damage':'Hold the crystal to shatter it'):r&&r.combo>=10?'Combo ×'+r.combo+' &nbsp; • &nbsp; +'+Math.round(Math.min(5,Math.floor(r.combo/10))*(8+U(9)*5))+'% power'+(r.boost>0?' • Overdrive':''):b.relic>=0?relics[b.relic][0]+' active • Drag to rotate':l>=3&&!b.pending?'Find the gold chest • Drag to rotate':'Hold to mine &nbsp; • &nbsp; Drag to rotate');
  replace('energy',icon('bolt')+'<strong>Energy</strong>'+meter(e,cap)+'<b>'+e+' / '+cap+'</b>');
  $('energy').className=e<cap*.25?'low':'';
  replace('tools',toolList.map(([k,name,l],i)=>button('tool-'+i,icon(k)+'<span>'+name+'</span>'+(openAt(l)?'<small>'+charges[i]+'</small>':icon('lock')),tool===i?'armed':openAt(l)?'':'locked',openAt(l)&&(!charges[i]||e<toolCost[i]))).join('')+button('end',icon('chest')+'<span>End run</span>','end',!r));
@@ -84,7 +91,7 @@ function atlasPage(){
  '<p>Earn a star for clearing, one for finishing within 4 runs, and one for mining ore equal to 30% of the goal. '+(s.run?'End the run to replay.':'Select a cleared cube to replay it. Your current dig stays saved.')+'</p>'+
  regions.map(([name],i)=>'<h3>'+name+'</h3><div class="maps">'+Array.from({length:6},(_,j)=>{
   const l=i*6+j+1;
-  return button('level-'+l,pad(l)+stars(s.stars[l-1]),(l===s.cube.l?'here ':'')+(l>s.cleared?'future':''),!!s.run||l>s.cleared||!!s.park);
+  return button('level-'+l,pad(l)+'<small>'+size(l)+'³</small>'+stars(s.stars[l-1]),(l===s.cube.l?'here ':'')+(l>s.cleared?'future':''),!!s.run||l>s.cleared||!!s.park);
  }).join('')+'</div>').join('')+'<p>Beyond cube 60, the atlas loops through tougher worlds.</p>';
 }
 function journalPage(){
@@ -107,6 +114,7 @@ function report(){
  return '<div class="report">'+icon(a.won?'core':'battery')+tag(title(a.l)+' • Run '+s.runs)+(a.won?stars(a.stars):'<p>Your dig is saved. Battery and tools refilled.</p>')+'</div>'+
  stats([['Blocks',a.blocks],['Coins',cash(a.coins)],['Shards',cash(a.shards,'gem')]])+
  (a.jobs?'<p>Contracts paid ×'+a.jobs+'</p>':'')+(a.badgesWon.length?'<p>Badges • '+a.badgesWon.join(', ')+'</p>':'')+
+ (a.won&&!a.replay&&a.width<side(s.cube)?'<p>Next cube grows to '+Array(3).fill(side(s.cube)).join(' × ')+' • '+fmt(s.cube.cells.length)+' blocks</p>':'')+
  (unlocks.length?'<p>Unlocked • '+unlocks.join(', ')+'</p>':'')+
  (a.won&&a.l===60?'<p>You shattered all 60 cores. Beyond awaits, or ascend and forge a stronger rig.</p>':'')+
  button('close',a.won?'Mine '+title(s.cube.l):'Mine again','major')+button('work','Upgrade gear','major secondary');
@@ -122,7 +130,7 @@ function sheetContent(){
   case 'confirm':return '<p>Restart at cube 1 and exchange all coins and workshop upgrades for '+prestige()+' permanent seeds? This cannot be undone.</p>'+button('ascend','Ascend now','major')+button('rise','Keep mining','major secondary');
   case 'report':return report();
   case 'settings':return button('sound','Sound effects • '+(s.sound?'On':'Off'),'major secondary')+button('motion','Reduced motion • '+(s.reduced?'On':'Off'),'major secondary')+button('resetView','Center view','major secondary')+button('help','How to play','major secondary')+'<p>'+(storageError?'Saving unavailable.':'Saved automatically on this device.')+' Add Corebreak to your home screen to play offline after the first load.</p>';
-  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Swipe quickly or drag the sky to rotate. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Spend them in the Workshop.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
+  case 'help':return '<h3>Dig to the core</h3><p>Tap a block or hold to keep swinging. Slide while mining to carve a path. Drag to turn around the center. Tap Rotate for a safe way to inspect the cube without mining. Turn it upside down for deposits on the bottom. Pinch, scroll or use + and − to zoom. Tap the percentage to reset. On a keyboard, use arrows and hold Space to mine.</p><p>Each swing costs one energy. Find green voltstone to recharge. When you run out, the holes and partial damage remain. Coins are yours immediately. Spend them in the Workshop.</p><h3>Charged tools</h3><p>Select a tool, then tap a block. Charges refill every run. Recharging during a run is limited to 55% of your starting battery plus capacitor bonuses.</p>'+toolList.map(([k,name,l,d],j)=>row(k,name+' • '+toolCost[j]+' energy',d+(l?' Clear cube '+l+' to unlock.':''),'')).join('')+'<h3>Build a rig</h3><p>Mine blue prisms for shards. Unlock chips after cube 1 and equip them between runs. Check the Journal for contracts and ore effects. Ascend after 12 clears for permanent perks.</p>'+button('close','Start digging','major');
  }
 }
 function show(id,keep=false){
@@ -134,13 +142,30 @@ function show(id,keep=false){
  $('sheet').querySelector('article').scrollTop=pos||0;
 }
 function closeSheet(){if(s.cube.pending)return;modal.close();page='';hud()}
-function stop(){pointer=null;hover=-1;droneTimer=0}
+function stop(){pointer=null;hover=-1;droneTimer=0;fingers.clear();pinch=null;turning=null}
+function magnify(value){
+ zoom=clamp(value,.7,2.5);dirty=true;
+ replace('amount',Math.round(zoom*100)+'%');
+}
+function defaultView(){
+ stop();orbitOnly=false;magnify(1);s.angle=.68;s.pitch=.55;
+}
+function stepTurn(step){
+ const goal=(turning?.goal??s.angle)+step;
+ stop();
+ if(s.reduced)rotate(goal-s.angle,0);
+ else turning={start:s.angle,goal,time:performance.now()};
+}
+function turnBy(dx,dy){
+ const scale=3.5/Math.max(220,Math.min(W,H));
+ rotate(-dx*scale*Math.sign(Math.cos(s.pitch)||1),dy*scale);
+}
 function endRun(won){
- stop();tool=-1;summary=finishRun(won);if(won){dirty=true;flakes=[];popups=[];rays=[];play(true,.91)}
+ stop();tool=-1;summary=finishRun(won);if(won){defaultView();dirty=true;flakes=[];popups=[];rays=[];play(true,.91)}
  save();show('report');
 }
-function rotate(a,b){s.angle+=a;s.pitch=clamp(s.pitch+b,-1.55,1.55);dirty=true;soon()}
-function changeWorld(){s.angle=.68;s.pitch=.55;dirty=true;flakes=[];popups=[];rays=[];save();closeSheet()}
+function rotate(a,b){s.angle+=a;s.pitch+=b;dirty=true;soon()}
+function changeWorld(){defaultView();dirty=true;flakes=[];popups=[];rays=[];save();closeSheet()}
 function action(id){
  const [op,j]=id.split('-'),i=Number(j);
  switch(op){
@@ -152,8 +177,12 @@ function action(id){
   case 'sound':s.sound=!s.sound;if(s.sound)prepareSound();break;
   case 'motion':s.reduced=!s.reduced;break;
   case 'resetView':return changeWorld();
-  case 'left':return rotate(-Math.PI/4,0);
-  case 'right':return rotate(Math.PI/4,0);
+  case 'left':return stepTurn(Math.PI/4);
+  case 'right':return stepTurn(-Math.PI/4);
+  case 'center':defaultView();break;
+  case 'orbit':stop();tool=-1;orbitOnly=!orbitOnly;break;
+  case 'out':return magnify(zoom/1.22);
+  case 'in':return magnify(zoom*1.22);
   case 'tab':tab=i;break;
   case 'section':section=i;break;
   case 'buy':if(buy(i))play(true,1.1);break;
@@ -163,7 +192,7 @@ function action(id){
   case 'return':if(s.park&&!s.run){s.cube=s.park;s.park=null;changeWorld()}return;
   case 'ascend':if(ascend()){changeWorld();play(true);show('rise')}return;
   case 'seed':if(invest(i))play(true);break;
-  case 'tool':if(!openAt(toolList[i][2]))return toast('Unlock '+toolList[i][1]+' after cube '+toolList[i][2]);tool=tool===i?-1:i;break;
+  case 'tool':if(!openAt(toolList[i][2]))return toast('Unlock '+toolList[i][1]+' after cube '+toolList[i][2]);orbitOnly=false;tool=tool===i?-1:i;break;
   case 'end':if(s.run)endRun(false);return;
   default:return show(op);
  }
@@ -176,8 +205,17 @@ document.addEventListener('click',e=>{
 modal.addEventListener('cancel',event=>{event.preventDefault();closeSheet()});
 function strike(x,y,assist=false,drone=-1){
  const how=drone>=0?3:tool;
- if(dirty)rebuild();
- const i=drone>=0?faces[Math.floor(Math.random()*faces.length)]?.i??pick(cx,cy,true):pick(x,y,assist);
+ if(dirty&&drone<0)rebuild();
+ let i;
+ if(drone>=0&&!s.cube.core){
+  // All drones share the last projected view. Update the mesh once per frame.
+  const start=Math.floor(Math.random()*faces.length);
+  for(let j=0;j<faces.length;j++){
+   const candidate=faces[(start+j)%faces.length].i;
+   if(s.cube.cells[candidate]){i=candidate;break}
+  }
+  if(i==null)return false;
+ }else i=pick(x,y,assist);
  if(i<0)return false;
  const weak=s.cube.core&&boss(s.cube.l)&&target&&Math.hypot(x-target.x,y-target.y)<target.w*1.35;
  const result=mine(i,how,Math.random,weak);if(!result)return false;
@@ -197,32 +235,60 @@ function strike(x,y,assist=false,drone=-1){
 function pos(e){const rect=field.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top}}
 field.oncontextmenu=e=>e.preventDefault();
 document.addEventListener('pointerdown',prepareSound,{passive:true});
+function pinchState(){
+ const [a,b]=fingers.values();
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y))};
+}
+field.onwheel=e=>{
+ if(s.cube.core||modal.open)return;
+ e.preventDefault();magnify(zoom*Math.exp(-clamp(e.deltaY,-200,200)*.0018));
+};
 field.onpointerdown=e=>{
- if(pointer||modal.open||e.button!==0)return;
+ if(modal.open||e.button!==0||fingers.size>=2)return;
+ turning=null;
  field.setPointerCapture(e.pointerId);
- const {x,y}=pos(e);hover=pick(x,y);
- pointer={x,y,ox:x,oy:y,id:e.pointerId,time:performance.now(),mode:hover<0?'turn':'wait'};
+ const {x,y}=pos(e);fingers.set(e.pointerId,{x,y});
+ if(fingers.size===2){
+  hover=-1;pointer.mode='pinch';pinch=pinchState();return;
+ }
+ hover=orbitOnly?-1:pick(x,y);
+ pointer={x,y,ox:x,oy:y,id:e.pointerId,time:performance.now(),mode:hover<0&&!s.cube.core?'turn':'wait'};
 };
 field.onpointermove=e=>{
  const {x,y}=pos(e);
- if(!pointer){if(e.pointerType==='mouse')hover=pick(x,y);return}
+ if(!pointer){if(e.pointerType==='mouse'&&!orbitOnly&&!turning)hover=pick(x,y);return}
+ if(!fingers.has(e.pointerId))return;
+ fingers.set(e.pointerId,{x,y});
+ if(pinch){
+  const p=pinchState();
+  if(!s.cube.core){magnify(zoom*p.d/pinch.d);turnBy(p.x-pinch.x,p.y-pinch.y)}
+  pinch=p;return;
+ }
  if(pointer.id!==e.pointerId)return;
- if(pointer.mode==='wait'&&Math.hypot(x-pointer.ox,y-pointer.oy)>8)pointer.mode='turn';
- if(pointer.mode==='turn'){rotate((x-pointer.x)*.011,(y-pointer.y)*.011);hover=-1}
- else hover=pick(x,y);
+ const start=pointer.mode==='wait'&&!s.cube.core&&Math.hypot(x-pointer.ox,y-pointer.oy)>7;
+ if(start)pointer.mode='turn';
+ if(pointer.mode==='turn'){
+  turnBy(x-(start?pointer.ox:pointer.x),y-(start?pointer.oy:pointer.y));hover=-1;
+ }else hover=pick(x,y);
  pointer.x=x;pointer.y=y;
 };
 field.onpointerup=e=>{
- if(pointer?.id!==e.pointerId)return;
- if(pointer.mode==='wait'&&(performance.now()>=next||tool>=0))strike(pointer.x,pointer.y);
+ if(!fingers.delete(e.pointerId))return;
+ if(pinch&&fingers.size){
+  const [[id,{x,y}]]=fingers;pinch=null;
+  pointer={id,x,y,mode:'turn'};return;
+ }
+ if(pointer?.mode==='wait'&&(performance.now()>=next||tool>=0))strike(pointer.x,pointer.y);
  stop();
 };
 field.onpointercancel=stop;
 field.onpointerleave=()=>{if(!pointer)hover=-1};
 document.addEventListener('keydown',e=>{
  if(modal.open||e.target.closest('button'))return;
- if(e.key.startsWith('Arrow')){e.preventDefault();rotate(e.key==='ArrowRight'?.16:e.key==='ArrowLeft'?-.16:0,e.key==='ArrowUp'?.13:e.key==='ArrowDown'?-.13:0)}
- if(e.code==='Space'&&!pointer){prepareSound();e.preventDefault();pointer={x:W/2,y:H/2,mode:'dig',id:-1}}
+ if(e.key.startsWith('Arrow')){e.preventDefault();turning=null;turnBy(e.key==='ArrowRight'?18:e.key==='ArrowLeft'?-18:0,e.key==='ArrowUp'?-18:e.key==='ArrowDown'?18:0)}
+ if(e.key==='+'||e.key==='=')magnify(zoom*1.22);
+ if(e.key==='-')magnify(zoom/1.22);
+ if(e.code==='Space'&&!pointer&&!orbitOnly){prepareSound();e.preventDefault();pointer={x:W/2,y:H/2,mode:'dig',id:-1}}
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&pointer?.id===-1)stop()});
 addEventListener('pagehide',()=>{stop();save()});
@@ -233,16 +299,21 @@ function tick(now){
  requestAnimationFrame(tick);
  if(modal.open||document.hidden)return;
  const t=now/1000,dt=Math.min(.066,(now-lastTime)/1000);
+ if(turning){
+  const t=clamp((now-turning.time)/300,0,1);
+  rotate(turning.start+(turning.goal-turning.start)*t*t*(3-2*t)-s.angle,0);
+  if(t===1)turning=null;
+ }
  if(dt<.032&&!pointer&&!dirty&&!popups.length&&!flakes.length)return;
  lastTime=now;
- if(pointer?.mode==='wait'&&now-pointer.time>145)pointer.mode='dig';
+ if(pointer?.mode==='wait'&&now-pointer.time>235)pointer.mode='dig';
  if(pointer?.mode==='dig'){
   if(s.run)s.run.boost=Math.max(0,s.run.boost-dt);
   if(now>=next)strike(pointer.x,pointer.y,true);
   if(s.run&&pointer&&U(16)&&(droneTimer+=dt)>=1.35/((1+.2*U(17))*(1+.35*C(4)))){
    droneTimer=0;
    for(let j=0;j<U(16)&&pointer&&s.run;j++){
-    if(dirty)rebuild();strike(...dronePos(s.reduced?1:t,j),false,j);
+    strike(...dronePos(s.reduced?1:t,j),false,j);
    }
   }
  }
