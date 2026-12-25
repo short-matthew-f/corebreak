@@ -204,3 +204,89 @@ article h3:first-child{margin-top:0}
  #hint{margin:0;padding:0}
 }
 @media(orientation:landscape) and (max-height:356px){#hint{display:none}#dock{grid-row:3;align-self:start}#controls #orbit svg{display:none}}
+/* Forge and equipment */
+#tools{grid-template-columns:repeat(5,minmax(0,1fr))}
+#tools button{font-size:13px;gap:4px}
+#tools .mainPick{background:#3b3056;border-color:#846bb4;color:#f4ddff;position:relative}
+#tools .mainPick.ready:before{content:"";position:absolute;right:4px;top:4px;background:#82ffae;width:8px;height:8px;box-shadow:0 0 7px #82ffae;border-radius:50%}
+#desk{gap:clamp(8px,1.35vh,14px)}
+#desk .item{min-height:71px}
+.pickBanner{width:100%;background:linear-gradient(105deg,#453562,#262640);border:1px solid #725f95;justify-content:flex-start;padding:9px 12px;gap:12px;text-align:left;flex:none}
+.pickIcon{display:grid;place-items:center;flex:none;background:#171529;border:1px solid #75608d;border-radius:8px;width:44px;height:44px}
+.pickIcon svg{width:36px;height:36px}
+.pickBanner strong{font:750 17px Oxanium,DM,sans-serif}
+.pickBanner b{margin-left:auto;color:#ffdb7e}
+.pickBanner small{display:block;font-size:11px;margin-top:3px;color:#d7c2f8}
+article .pickBanner{margin-bottom:12px}
+.resources,.destinations,.slots,.ingredients,.loot,.camp,.recipe h3,.forgeHero,.pouch>div,.ingredients>div,.loot span{display:flex;align-items:center}
+.destinations{gap:10px}
+.resources{gap:7px;padding:12px 20px;color:var(--gold);font:bold 15px Mono,monospace}
+.resources b{margin-left:auto;color:#aaff8e;font-size:15px}
+.forgeTabs{margin:0 14px}
+.forgeHero{position:relative;overflow:hidden;isolation:isolate;padding:14px;border:1px solid #746194;border-radius:12px;gap:16px;background:linear-gradient(95deg,#402b56,#21223e)}
+.forgeHero::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 13% 46%,var(--metal),transparent 48%);opacity:.26;z-index:-1}
+.forgeHero .pickIcon{width:76px;height:76px;background:#14152992;border:2px solid var(--metal);box-shadow:inset 0 -5px #18112e80}
+.forgeHero svg{width:66px;height:66px;filter:drop-shadow(0 3px #101222)}
+.forgeHero small{font-size:10px;color:#edddff;letter-spacing:1px}
+.forgeHero h2{font-size:22px;color:var(--metal);margin:3px 0}
+.forgeHero p,.recipe p{margin:4px 0;font-size:13px}
+.recipe{background:#232941;border:1px solid #424968;padding:13px;border-radius:10px;margin-top:12px}
+.recipe h3{gap:9px;margin:0}
+.recipe h3 svg{width:30px;height:30px}
+.recipe .item{padding:0 0 6px;border:0;min-height:61px}
+.recipe .major{margin:10px 0 3px;min-height:43px}
+.ingredients,.loot,.slots{flex-wrap:wrap;gap:6px;margin-top:10px}
+.ingredients>div,.loot span,.slots>span,.slots button{background:#14182b;border-radius:6px;gap:5px;font-weight:650;font-size:12px;padding:6px 8px}
+.ingredients b{color:#ffac8a;font-size:12px}
+.ingredients .met b,.loot b{color:#95f8ac}
+.pouch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.pouch>div{background:#101427;padding:8px;gap:7px;border-radius:6px;font-size:13px}
+.pouch span{flex:1}
+.pouch small{display:block;font:12px DM,sans-serif;margin-top:3px}
+.pouch b{float:right;font-size:12px;color:#ffdf8b}
+.ingredients svg,.loot svg{width:18px;height:18px}
+.loot{justify-content:center;margin:0 0 8px}
+.slots button{border:1px solid #9b73bc;color:#efd5ff}
+.slots>span{border:1px dashed #8a7d9c;color:#acb1ca}
+.craftRow .cost{font:750 13px DM,sans-serif;min-height:38px}
+.craftRow .stack{flex-shrink:0}
+.craftRow .info small{font:12px DM,sans-serif;color:#a6d7ff}
+.camp{border:1px solid #514d77;justify-content:space-around;background:linear-gradient(#27264c,#815079 78%,#524051 78%,#231e39);height:95px;border-radius:10px}
+.camp svg{height:62px;width:62px}
+.camp span:not(.on){opacity:.54}
+.camp .on svg{filter:drop-shadow(0 0 6px #ffe490cc)}
+@media(max-height:950px){#desk .contract{display:none}}
+@media(max-width:600px){
+ #tools button{font-size:11px;gap:2px}
+ .forgeTabs button{font-size:12px}
+ .forgeHero{padding:10px;gap:11px}
+ .forgeHero h2{font-size:19px}
+ .forgeHero .pickIcon{width:61px;height:61px}
+ .forgeHero svg{width:53px;height:53px}
+ .forgeHero small{letter-spacing:.5px}
+ .forgeHero p{font-size:11px}
+ .pickBanner strong{font-size:15px}
+ .craftRow .cost{font-size:12px;gap:4px}
+ .camp svg{width:48px;height:48px}
+ .pouch>div{font-size:12px;padding:6px;gap:4px}
+ .pouch svg{width:16px;height:16px}
+ .recipe{padding:10px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #tools{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #tools button{height:53px;flex-direction:column;font-size:10px;position:relative}
+ #tools button svg:last-child,#tools small{position:absolute;right:0;top:0;font-size:10px;padding:0}
+ .resources{padding:4px 15px;font-size:12px}
+ .head{padding:5px 15px}
+ .forgeTabs button{min-height:30px}
+}
+.camp{position:relative;isolation:isolate;align-items:flex-end;padding-bottom:6px;overflow:hidden;height:132px;background:linear-gradient(#22265e,#cb7696 56%,#f5a269)}
+.camp .villageSky{position:absolute;inset:0;z-index:-1;width:100%;height:100%;filter:none}
+.camp span:not(.on){opacity:.82}
+.camp span{background:#201b3bb5;border-radius:7px}
+.camp .on{background:#674637bf;outline:1px solid #ffd778}
+.nextPick{text-align:center;color:#98ffb5;font-weight:700}
+#tools .mainPick.enchanted svg{filter:drop-shadow(0 0 5px #d782ff)}
+.craftRow .stack .cost{min-width:92px}
+.craftRow .info{min-width:0}
+@media(max-width:370px){.craftRow .stack .cost{min-width:80px;font-size:11px}.pouch>div{display:block}.pouch svg{display:none}.forgeTabs button{font-size:11px}}

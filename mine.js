@@ -19,6 +19,8 @@ const O={
  gem:['Prism',1.65,7,'37e1fa','Pays a shard for chip research.'],
  cell:['Voltstone',.8,3,'a5f747','Restores energy during a run.'],
  powder:['Blast ore',.9,4,'ff5359','Blasts adjacent blocks. Blasts can set off more blast ore.'],
+ diamond:['Diamond',1.8,12,'40f5ce','Bright green-blue crystals. Save them for diamond tools or Quake TNT.'],
+ obsidian:['Obsidian',2.5,15,'a17af3','Deep violet glass for advanced pickaxes.'],
  armor:['Ironstone',2.65,6,'adb9ce','Dense metal. Tungsten teeth bypass some armor.'],
  frost:['Frostglass',1.1,5,'8feaff','Splinters through connected frostglass.'],
  spores:['Spore sac',1,5,'ec8bf8','Releases a spore that damages other nearby blocks.'],
@@ -66,8 +68,8 @@ const research=[
  ['Adrenaline',250,1.74,15,5,'+14% power below 25% energy','flame'],
  ['Afterburner',450,1.95,8,8,'+0.5 s overdrive duration','speed'],
 
- ['Powder keg',60,1.85,12,0,'+55% bomb damage','bomb'],
- ['Extra charges',175,2.8,5,2,'+1 bomb per run','bomb'],
+ ['Powder keg',60,1.85,12,0,'+55% TNT damage','bomb'],
+ ['Extra charges',175,2.8,5,2,'+1 TNT per run','bomb'],
  ['Wide cut',125,1.73,15,2,'+6% splash to adjacent blocks','wide'],
  ['Bore laser',260,1.65,16,4,'+50% laser power','laser'],
  ['Drone bay',400,2.65,6,6,'+1 autonomous mining drone','drone'],
@@ -98,7 +100,7 @@ const legacies=[
  ['Ancient cell','battery','+6 starting energy'],
  ['Royal mint','coin','+30% block value'],
  ['Deep memory','gem','+20% shard yield'],
- ['Demolition','bomb','+1 starting bomb']
+ ['Demolition','bomb','+1 starting TNT']
 ];
 const badges=[
  ['First strike','Break a block','pick',s=>s.total>0],
@@ -183,19 +185,20 @@ function makeCube(l,asc){
   const j=idx(...[[0,y,u],[u,y,0],[n-1,y,u],[u,y,n-1]][side],n);
   cells[[idx(n-1,mid,1,n),idx(1,mid,n-1,n),idx(n-1,mid-1,mid,n)].includes(j)?idx(0,mid,1,n):j]='relic';
  }
+ forgeSeams(cells,l,n,asc);
  const goal=Math.ceil(n**3*(.32+Math.min(.28,l*.006)+.029*form+(boss(l)?.09:0)));
  return {l,cells,damage:{},goal,mined:0,trips:0,core:0,rich:0,pending:false,relic:-1};
 }
 function newGame(){
- return {version:1,cleared:0,high:0,asc:0,coins:0,shards:0,seeds:0,total:0,found:0,runs:0,best:0,
+ return {version:1,forge:freshForge(),cleared:0,high:0,asc:0,coins:0,shards:0,seeds:0,total:0,found:0,runs:0,best:0,
   up:research.map(()=>0),chip:chips.map(()=>0),slots:[],legacy:legacies.map(()=>0),badges:[],seen:[],stars:Array(60).fill(0),
   jobs:0,job:0,cube:makeCube(1,0),park:null,run:null,sound:true,reduced:false,angle:.68,pitch:.55};
 }
 let s=newGame();
 const U=i=>s.up[i],C=i=>s.slots.includes(i)?s.chip[i]:0;
-const capacity=()=>Math.floor((18+U(6)*2+s.legacy[1]*6)*(s.cube.relic===1?1.5:1));
-const power=()=>11*(s.cube.relic===0?2:1)*1.28**U(0)*(1+.35*s.legacy[0])*(1+.2*C(7))*(1+.25*s.asc);
-const interval=()=>.30/(1+.14*U(1));
+const capacity=()=>Math.floor((18+V(1)*3+U(6)*2+s.legacy[1]*6)*(s.cube.relic===1?1.5:1));
+const power=(manual=true)=>(manual?picks[s.forge.tier][4]:1)*11*(s.cube.relic===0?2:1)*1.28**U(0)*(1+.35*s.legacy[0])*(1+.2*C(7))*(1+.25*s.asc);
+const interval=()=>.30/(1+.14*U(1))/(1+.08*E(0));
 const price=i=>Math.ceil(research[i][1]*research[i][2]**U(i));
 const openAt=l=>s.cleared>=l;
 const costChip=i=>8+6*i+12*s.chip[i]**2;
@@ -235,7 +238,7 @@ const jobInfo=()=>[
  ['Break blocks with tools',12+Math.min(16,s.jobs)]
 ][s.jobs%4];
 function startRun(){
- if(!s.run){s.cube.trips++;s.run={energy:capacity(),tools:toolMax(),hits:0,blocks:0,coins:0,shards:0,combo:0,boost:0,jobs:0,restored:0,reloads:0}}
+ if(!s.run){s.cube.trips++;s.run={energy:capacity(),xp:0,loot:{},assists:0,tools:toolMax(),hits:0,blocks:0,coins:0,shards:0,combo:0,boost:0,jobs:0,restored:0,reloads:0}}
  return s.run;
 }
 function recharge(amount){
@@ -273,18 +276,19 @@ function mine(i,tool=-1,random=Math.random,weak=false){
  if(b.pending||!surface(i))return null;
  if(tool>=0&&tool!==3&&(!(s.run?.tools||toolMax())[tool]||(s.run?.energy??capacity())<toolCost[tool]))return null;
  const r=startRun(),drone=tool===3,manual=tool===-1;
- const result={hits:[],broken:[],critical:false,opened:false,won:false,coins:r.coins,shards:r.shards};
+ const result={tnt:tool===0?s.forge.loaded:-1,helpers:[],magic:false,hits:[],broken:[],critical:false,opened:false,won:false,coins:r.coins,shards:r.shards};
  if(tool>=0&&!drone){r.tools[tool]--;r.energy=Math.max(0,r.energy-toolCost[tool])}
  if(manual){
   r.hits++;r.combo++;
-  if(random()>=U(7)*.015)r.energy--;
+  if(!(s.forge.tier>=7&&r.hits%15===0)&&random()>=U(7)*.015)r.energy--;
+  if(E(4)&&r.hits%14===0){recharge(E(4));result.magic=true}
   result.critical=random()<crit();
  }
- let p=power()*(1+Math.min(5,Math.floor(r.combo/10))*(.08+U(9)*.05));
+ let p=power(manual)*(1+Math.min(5,Math.floor(r.combo/10))*(.08+U(9)*.05));
  if(r.energy<capacity()/4)p*=1+U(10)*.14;
  if(result.critical)p*=2+.45*U(3)+.75*C(9);
  if(drone)p*=.66;
- if(b.core)p*=(1+.3*U(5))*(weak&&boss(b.l)&&manual?3:1);
+ if(b.core)p*=(manual&&s.forge.tier>=6?1.35:1)*(1+.3*U(5))*(weak&&boss(b.l)&&manual?3:1);
  const queue=[];let triggers=0;
  const hit=(j,amount)=>{if(b.cells[j])queue.push([j,amount])};
  const blast=(j,amount,rad=1)=>{hit(j,amount);for(const a of nearby(j,n,rad))hit(a,amount)};
@@ -300,7 +304,18 @@ function mine(i,tool=-1,random=Math.random,weak=false){
   }
  }
  if(tool===0){
-  blast(i,p*(1.35+U(12)*.55));
+  const force=p*(1.35+U(12)*.55);
+  if(result.tnt&&--s.forge.stock[result.tnt]===0)s.forge.loaded=0;
+  if(result.tnt===1){
+   for(let axis=0;axis<3;axis++)beam(i,force,axis);
+  }else if(result.tnt===2){
+   blast(i,force);
+   for(let axis=0;axis<3;axis++)for(const d of [-2,2]){
+    const a=coords(i,n);a[axis]+=d;
+    if(a[axis]>=0&&a[axis]<n)blast(idx(...a,n),force*.72);
+   }
+  }else if(result.tnt===3)blast(i,force*(b.core?3:2),2);
+  else blast(i,force);
   if(U(12)>=7)for(const j of nearby(i,n,2)){
    const a=coords(i,n),b=coords(j,n);
    if(a.reduce((sum,x,t)=>sum+(x-b[t])**2,0)===4)hit(j,p*2);
@@ -313,6 +328,39 @@ function mine(i,tool=-1,random=Math.random,weak=false){
  else{
   hit(i,p);
   if(manual){
+   const ore=k=>k&&k!=='rock'&&k!=='turf'&&k!=='core';
+   if(E(2)&&r.hits%(9-E(2))===0){hit(i,p);result.magic=true}
+   if(E(3)&&ore(b.cells[i])){
+    const vein=nearby(i,n,2).filter(j=>b.cells[j]===b.cells[i]).slice(0,E(3));
+    for(const j of vein)hit(j,p);
+    if(vein.length)result.magic=true;
+   }
+   if(E(5)&&r.hits%4===0&&!b.core){
+    const a=coords(i,n),dist=a.map(x=>Math.abs(x-(n-1)/2)),axis=dist.indexOf(Math.max(...dist));
+    const step=a[axis]<n/2?1:-1;
+    for(let d=0;d<E(5);d++){
+     a[axis]+=step;if(a[axis]<0||a[axis]>=n)break;
+     hit(idx(...a,n),p);
+    }
+    result.magic=true;
+   }
+   if(E(6)&&result.critical){blast(i,p*(.2+.12*E(6)));result.magic=true}
+   if(E(7)&&r.hits%(16-E(7))===0){arc(p*(.6+.2*E(7)));result.magic=true}
+   if(s.forge.tier===9&&r.hits%10===0){blast(i,p);result.magic=true}
+   // Villagers work on the same finite strike queue as the pick and tools.
+   for(const helper of [0,2,4]){
+    if(!V(helper)||r.hits%[5,0,21-2*V(2),0,8][helper])continue;
+    const targets=[];
+    if(helper===2){blast(i,p*1.4);targets.push(i)}
+    else{
+     const list=onSurface().filter(j=>helper===0||ore(b.cells[j]));
+     while(list.length&&targets.length<=V(helper)){
+      const j=list.splice(Math.floor(random()*list.length),1)[0];
+      hit(j,p*(helper===4?2:1));targets.push(j);
+     }
+    }
+    if(targets.length){result.helpers.push([helper,targets]);r.assists++}
+   }
    if(U(14))for(const j of faceNeighbors(i,n))hit(j,p*.06*U(14)*(1+.3*C(3)));
    if(C(0)&&r.hits%7===0)for(const j of faceNeighbors(i,n))hit(j,p*(.55+.25*C(0)));
    if(C(2)&&r.hits%(15-2*C(2))===0)blast(i,p*1.4);
@@ -326,6 +374,8 @@ function mine(i,tool=-1,random=Math.random,weak=false){
  for(let h=0;h<queue.length;h++){
   const [j,amount]=queue[h],k=b.cells[j];if(!k)continue;
   let dmg=amount;
+  if(manual&&k==='rock'&&s.forge.tier>=1)dmg*=1.15;
+  if(manual&&(k==='armor'||k==='vault')&&s.forge.tier>=3)dmg*=1.25;
   if(k==='armor'||k==='vault')dmg*=1+U(4)*.35+(tool===1&&C(6)?2:0);
   b.damage[j]=(b.damage[j]||0)+dmg;
   result.hits.push(j);
@@ -334,11 +384,14 @@ function mine(i,tool=-1,random=Math.random,weak=false){
   if(!s.seen.includes(k))s.seen.push(k);
   result.broken.push([j,k]);r.blocks++;s.total++;work(0,1);
   if(tool>=0&&!drone)work(3,1);
-  if(k==='core'){result.won=true;break}
+  if(k==='core'){collect(k,1);result.won=true;break}
   b.mined++;
   if(k!=='turf'&&k!=='rock'){b.rich++;work(1,1)}
-  const bonus=random()<.05*U(20)?2:1;
-  const gold=O[k][2]*(b.relic===2?2:1)*scaleOre(b.l)*(1+U(18)*.12)*(1+.30*s.legacy[2])*bonus*(C(1)&&k==='gold'?2:1);
+  const fortune=manual&&E(1)>0&&random()<.08*E(1);
+  if(fortune)result.magic=true;
+  const bonus=(random()<.05*U(20)?2:1)*(fortune?2:1);
+  collect(k,bonus);
+  const gold=O[k][2]*(s.forge.tier>=4?1.15:1)*(b.relic===2?2:1)*scaleOre(b.l)*(1+U(18)*.12)*(1+.30*s.legacy[2])*bonus*(C(1)&&k==='gold'?2:1);
   const gems=({gem:1,pearl:2,vault:3})[k]||0;
   award(Math.ceil(gold),gems*bonus*(1+Math.floor(s.legacy[3]*.2+random())));
   if(k==='cell'||k==='gold'&&C(1))recharge(k==='cell'?3+U(8):1+C(1));
@@ -389,7 +442,7 @@ const prestige=()=>prestigeFor(s.cleared);
 function ascend(){
  if(!prestige()||s.run||s.park)return false;
  const before=s;s=newGame();
- for(const key of ['asc','high','seeds','shards','chip','slots','badges','seen','stars','legacy','jobs','job','sound','reduced','total','runs','found','best'])s[key]=before[key];
+ for(const key of ['forge','asc','high','seeds','shards','chip','slots','badges','seen','stars','legacy','jobs','job','sound','reduced','total','runs','found','best'])s[key]=before[key];
  s.seeds+=prestigeFor(before.cleared);s.asc++;s.cube=makeCube(1,s.asc);return true;
 }
 function prestigeFor(l){return Math.floor(l/12)+Math.floor(l/30)}
